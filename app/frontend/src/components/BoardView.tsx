@@ -18,6 +18,7 @@ import Plus from "lucide-react/dist/esm/icons/plus";
 import type { ApplicationRecord } from "../api/client";
 import type { BoardQueryError } from "../hooks/useBoardQuery";
 import { cn } from "../lib/classNames";
+import { compareBoardRecords } from "../lib/boardSorting";
 import { BOARD_GROUPS, BOARD_GROUP_LABELS, boardGroupOf, type BoardGroup } from "../lib/statuses";
 import { useIsMobile } from "../lib/useIsMobile";
 import BoardCard from "./BoardCard";
@@ -230,7 +231,7 @@ export default function BoardView({
       byGroup[group].push(record);
     }
     for (const group of BOARD_GROUPS) {
-      byGroup[group].sort((a, b) => b.updated_at.localeCompare(a.updated_at));
+      byGroup[group].sort(compareBoardRecords);
     }
     return byGroup;
   }, [items]);

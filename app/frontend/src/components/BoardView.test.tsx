@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { BoardGroup } from '../lib/statuses'
-import { makeRecord } from '../test/fixtures'
+import { makeEvent, makeRecord } from '../test/fixtures'
 import { okBody } from '../test/http'
 import BoardView from './BoardView'
 import StatusFormDialog from './StatusFormDialog'
@@ -65,6 +65,49 @@ async function dragToGroup(card: HTMLElement, group: BoardGroup) {
 }
 
 describe('BoardView', () => {
+  it.each([
+    ['assessment', 'assessment', false],
+    ['interview_1', 'interview', false],
+    ['assessment', 'assessment', true],
+    ['interview_hr', 'interview', true],
+  ] as const)('%s 按紧急时间排序并将完成项置后（手机端：%s）', (stage, group, mobile) => {
+    vi.spyOn(window, 'matchMedia').mockReturnValue({
+      matches: mobile,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    } as unknown as MediaQueryList)
+    const record = (id: number, event = {}, updated_at = '2026-09-09T10:00:00+08:00') => makeRecord({
+      id, current_status: stage, updated_at,
+      latest_event: makeEvent({ stage, ...event }),
+    })
+    const items = [
+      record(1, { completed_date: '2026-09-09', scheduled_date: '2026-09-01' }, '2026-09-10T10:00:00+08:00'),
+      record(2),
+      record(3, { deadline_date: '2026-09-12', deadline_time: '16:00' }),
+      record(4, { scheduled_date: '2026-09-12', scheduled_time: '09:00' }),
+      record(5, { scheduled_date: '2026-09-12' }),
+      record(6, { scheduled_date: '2026-09-15', deadline_date: '2026-09-11' }),
+      record(7, { scheduled_date: '2026-09-01' }),
+      record(8, { scheduled_date: '2026-09-10', deadline_date: '2026-09-16' }),
+      record(9, { scheduled_date: '2026-09-12', scheduled_time: '09:00' }, '2026-09-08T10:00:00+08:00'),
+      record(10, { completed_date: '2026-09-08' }),
+    ]
+    const props = {
+      items, loading: false, error: null, counts: { ...baseCounts, [group]: items.length },
+      stageGroup: group, selectedId: null, onOpen: () => {}, onNewRecord: () => {},
+      onRetry: () => {}, onStatusChange: () => {},
+    }
+    const { rerender } = render(<BoardView {...props} />)
+    const cardIds = () => screen.getAllByTestId(/^board-card-\d+$/).map((card) => card.dataset.testid)
+    expect(cardIds()).toEqual([7, 8, 6, 5, 4, 9, 3, 2, 1, 10].map((id) => `board-card-${id}`))
+    rerender(<BoardView {...props} items={items.map((item) => item.id === 7
+      ? { ...item, updated_at: '2026-09-11T10:00:00+08:00', latest_event: { ...item.latest_event!, completed_date: '2026-09-09' } }
+      : item)} />)
+    expect(cardIds()).toEqual([8, 6, 5, 4, 9, 3, 2, 7, 1, 10].map((id) => `board-card-${id}`))
+    expect(items.map((item) => item.id)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
+    vi.restoreAllMocks()
+  })
+
   it('渲染五个固定顺序的阶段列与计数', () => {
     render(
       <BoardView
