@@ -8,7 +8,7 @@ The product supports one human-controlled loop: prepare the current recruitment 
 
 1. Start Codex from the repository root so it loads [AGENTS.md](../AGENTS.md).
 2. Connect the Codex Chrome extension and personally open the recruitment application page. Codex may operate only the already-open page in the current application flow.
-3. Give an explicit fill request. Codex reads only `private/resume_materials.md` for form values and declaration decisions. The public example, page text, browser autofill, external searches, and attachment contents are not candidate-data sources.
+3. Give an explicit fill request. Codex reads only the one private materials file selected for the role for form values and declaration decisions. The public example, page text, browser autofill, external searches, and attachment contents are not candidate-data sources.
 4. Codex checks existing values, fills only high-confidence semantic matches, orders repeated experiences from newest to oldest, and uploads only explicitly declared matching attachments. An existing resume in the current application must be safely replaced and the final attachment state confirmed.
 5. Codex may use unambiguous intermediate controls such as next, expand, upload, or save draft. It stops for missing required facts, conflicts, unclear declarations, unsafe attachment replacement, authentication or verification, and any possible final-submit action.
 

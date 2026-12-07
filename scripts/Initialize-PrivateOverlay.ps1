@@ -11,7 +11,11 @@ $privateRoot = Join-Path $repositoryRoot 'private'
 $overlayFiles = @(
     @{
         Template = 'resume_materials.example.md'
-        Destination = 'resume_materials.md'
+        Destination = 'resume_materials_net.md'
+    },
+    @{
+        Template = 'resume_materials.example.md'
+        Destination = '求职资料库_央企科技_金融科技版.md'
     },
     @{
         Template = 'job_search_preferences.example.md'

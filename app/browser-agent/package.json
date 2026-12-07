@@ -1,0 +1,21 @@
+{
+  "name": "careerdesk-browser-agent",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "test": "node windows/test/compare.mjs",
+    "test:package": "node windows/test/package.mjs",
+    "test:live": "electron windows/test/run-compare.cjs"
+  },
+  "dependencies": {
+    "@browser_use/pi": "0.1.0",
+    "agent-browser": "0.45.0"
+  },
+  "devDependencies": {
+    "electron": "45.6.0"
+  }
+}

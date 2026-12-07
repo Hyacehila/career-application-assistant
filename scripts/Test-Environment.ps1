@@ -32,7 +32,7 @@ $venvPython = Join-Path $repositoryRoot '.local\venv\Scripts\python.exe'
 $frontendRoot = Join-Path $repositoryRoot 'app\frontend'
 $frontendModules = Join-Path $frontendRoot 'node_modules'
 $frontendBuild = Join-Path $frontendRoot 'dist\index.html'
-$materialsPath = Join-Path $repositoryRoot 'private\resume_materials.md'
+$materialsFiles = @('resume_materials_net.md', '求职资料库_央企科技_金融科技版.md')
 $preferencesPath = Join-Path $repositoryRoot 'private\job_search_preferences.md'
 $port = if ($Mode -eq 'Demo') { 8001 } else { 8000 }
 $expectedMode = $Mode.ToLowerInvariant()
@@ -81,8 +81,10 @@ Write-CheckResult -Name 'frontend-dependencies' -Passed (Test-Path -LiteralPath 
 Write-CheckResult -Name 'frontend-production-build' -Passed (Test-Path -LiteralPath $frontendBuild -PathType Leaf)
 
 $privateOverlayReady = if ($Mode -eq 'Standard') {
-    (Test-Path -LiteralPath $materialsPath -PathType Leaf) -and
-    (Test-Path -LiteralPath $preferencesPath -PathType Leaf)
+    $missingMaterials = @($materialsFiles | Where-Object {
+        -not (Test-Path -LiteralPath (Join-Path $repositoryRoot ('private/' + $_)) -PathType Leaf)
+    })
+    $missingMaterials.Count -eq 0 -and (Test-Path -LiteralPath $preferencesPath -PathType Leaf)
 } else {
     $true
 }

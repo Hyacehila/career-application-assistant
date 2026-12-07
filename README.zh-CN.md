@@ -86,11 +86,12 @@ pwsh -NoProfile -File .\scripts\Test-Environment.ps1 -Mode Standard
 
 打开 [http://127.0.0.1:8000](http://127.0.0.1:8000)。正式服务只能使用固定的 `private/applications.sqlite`，并且只监听本机 loopback。
 
-初始化脚本可以安全重复执行：缺失的 `private/resume_materials.md` 和 `private/job_search_preferences.md` 会分别从公开占位模板创建；任一已有文件都不会被读取或覆盖。完整安装与校验步骤见[开始使用](docs/getting-started.zh-CN.md)。
+初始化脚本可以安全重复执行：缺失的 `private/resume_materials_net.md`、`private/求职资料库_央企科技_金融科技版.md` 和 `private/job_search_preferences.md` 会分别从公开占位模板创建；任一已有文件都不会被读取或覆盖。完整安装与校验步骤见[开始使用](docs/getting-started.zh-CN.md)。
 
 ## 功能摘要
 
-- 仓库级 `$job-discovery` Skill：根据私有岗位偏好选择招聘站内的相关筛选范围，不设置固定岗位数量上限，深入阅读可能相关的 JD，并仅依据本地证据给出匹配清单，不自动保存或投递。
+- 在本轮指定的雇主招聘站点只读发现岗位，结合完整职位描述与适用的本地资料给出匹配依据。
+- [CareerDesk Windows 工作台](app/browser-agent/README.md)可独立准备申请草稿，并停在人工复核阶段。
 - 五列看板与详细表格，支持搜索、筛选、排序、分页、响应式布局、详情、下一步事项和软删除。
 - 十个精确状态以追加式、经过校验的时间线事件表示；`applied` 始终要求用户明确确认。
 - 通过类型化 Agent 接口和 PowerShell 封装命令记录已准备的表单与后续状态，无需直接操作 SQLite。

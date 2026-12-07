@@ -2,8 +2,7 @@
 
 [CmdletBinding()]
 param(
-    [string] $WorkspaceRoot,
-    [switch] $InitializeResumeHash
+    [string] $WorkspaceRoot
 )
 
 Set-StrictMode -Version Latest
@@ -123,7 +122,8 @@ if ([string]::IsNullOrWhiteSpace($workspaceRelative)) {
 $ignoreResult = & git -C $repositoryRoot check-ignore --quiet -- $workspaceRelative 2>$null
 Write-CheckResult -Name 'private-directory-is-gitignored' -Passed ($LASTEXITCODE -eq 0)
 
-$requiredFiles = @('resume_materials.md', 'job_search_preferences.md')
+$materialsFiles = @('resume_materials_net.md', '求职资料库_央企科技_金融科技版.md')
+$requiredFiles = $materialsFiles + 'job_search_preferences.md'
 
 foreach ($requiredFile in $requiredFiles) {
     $requiredPath = Join-Path $workspaceRoot $requiredFile
@@ -131,10 +131,8 @@ foreach ($requiredFile in $requiredFiles) {
 }
 
 $agentsPath = Join-Path $repositoryRoot 'AGENTS.md'
-$materialsPath = Join-Path $workspaceRoot 'resume_materials.md'
 $preferencesPath = Join-Path $workspaceRoot 'job_search_preferences.md'
 $agentsText = if (Test-Path -LiteralPath $agentsPath -PathType Leaf) { Get-Content -LiteralPath $agentsPath -Raw -Encoding UTF8 } else { $null }
-$materialsText = if (Test-Path -LiteralPath $materialsPath -PathType Leaf) { Get-Content -LiteralPath $materialsPath -Raw -Encoding UTF8 } else { $null }
 $preferencesText = if (Test-Path -LiteralPath $preferencesPath -PathType Leaf) { Get-Content -LiteralPath $preferencesPath -Raw -Encoding UTF8 } else { $null }
 
 $requiredAgentRules = @(
@@ -148,18 +146,6 @@ foreach ($requiredAgentRule in $requiredAgentRules) {
     Write-CheckResult -Name 'required-agent-rule' -Passed $present
 }
 
-$requiredMaterialSections = @(
-    '## 附件与外链资料',
-    '## 基本信息',
-    '## 投递默认值与授权',
-    '### 经历与成果的填写顺序',
-    '### 声明与自愿披露授权'
-)
-foreach ($requiredMaterialSection in $requiredMaterialSections) {
-    $present = $null -ne $materialsText -and $materialsText.Contains($requiredMaterialSection)
-    Write-CheckResult -Name 'required-material-section' -Passed $present
-}
-
 $requiredPreferenceSections = @(
     '## 岗位范围',
     '## 优先方向',
@@ -170,99 +156,90 @@ foreach ($requiredPreferenceSection in $requiredPreferenceSections) {
     Write-CheckResult -Name 'required-preference-section' -Passed $present
 }
 
-$materialsHavePlaceholder = $null -eq $materialsText -or [regex]::IsMatch($materialsText, '<[^>`r`n]+>')
-$preferencesHavePlaceholder = $null -eq $preferencesText -or [regex]::IsMatch($preferencesText, '<[^>`r`n]+>')
-Write-CheckResult -Name 'unresolved-placeholders-absent' -Passed (-not $materialsHavePlaceholder -and -not $preferencesHavePlaceholder)
+$preferencesHavePlaceholder = $null -eq $preferencesText -or [regex]::IsMatch($preferencesText, '<[^>\r\n]+>')
+Write-CheckResult -Name 'unresolved-preference-placeholders-absent' -Passed (-not $preferencesHavePlaceholder)
 
-$resumeFullPath = $null
-if ($null -ne $materialsText) {
-    $attachmentLabels = @('简历附件', '证件照附件')
-    foreach ($attachmentLabel in $attachmentLabels) {
-        $declaredPath = Get-DeclaredAttachment -Text $materialsText -Label $attachmentLabel
-        $isResume = $attachmentLabel -eq '简历附件'
-        $isSkipped = $declaredPath -in @($null, '', '无')
+foreach ($materialsFile in $materialsFiles) {
+    $materialsPath = Join-Path $workspaceRoot $materialsFile
+    $materialsText = if (Test-Path -LiteralPath $materialsPath -PathType Leaf) { Get-Content -LiteralPath $materialsPath -Raw -Encoding UTF8 } else { $null }
+    $requiredMaterialSections = @(
+        '## 附件与外链资料',
+        '## 基本信息',
+        '## 投递默认值与授权',
+        '### 经历与成果的填写顺序',
+        '### 声明与自愿披露授权'
+    )
+    foreach ($requiredMaterialSection in $requiredMaterialSections) {
+        $present = $null -ne $materialsText -and $materialsText.Contains($requiredMaterialSection)
+        Write-CheckResult -Name "required-material-section:$materialsFile" -Passed $present
+    }
 
-        if ($isSkipped) {
-            Write-CheckResult -Name "attachment-declared:$attachmentLabel" -Passed (-not $isResume)
-            continue
-        }
+    $materialsHavePlaceholder = $null -eq $materialsText -or [regex]::IsMatch($materialsText, '<[^>\r\n]+>')
+    Write-CheckResult -Name "unresolved-material-placeholders-absent:$materialsFile" -Passed (-not $materialsHavePlaceholder)
 
-        $pathSafe = -not [System.IO.Path]::IsPathRooted($declaredPath)
-        $attachmentFullPath = $null
-        if ($pathSafe) {
-            $attachmentFullPath = [System.IO.Path]::GetFullPath((Join-Path $workspaceRoot $declaredPath))
-            $workspacePrefix = $workspaceRoot.TrimEnd([System.IO.Path]::DirectorySeparatorChar) + [System.IO.Path]::DirectorySeparatorChar
-            $pathSafe = $attachmentFullPath.StartsWith($workspacePrefix, [System.StringComparison]::OrdinalIgnoreCase)
-        }
-        Write-CheckResult -Name "attachment-path-safe:$attachmentLabel" -Passed $pathSafe
+    if ($null -ne $materialsText) {
+        $attachmentLabels = @('简历附件', '证件照附件')
+        foreach ($attachmentLabel in $attachmentLabels) {
+            $declaredPath = Get-DeclaredAttachment -Text $materialsText -Label $attachmentLabel
+            $isResume = $attachmentLabel -eq '简历附件'
+            $isSkipped = $declaredPath -in @($null, '', '无')
 
-        $attachmentExists = $pathSafe -and (Test-Path -LiteralPath $attachmentFullPath -PathType Leaf)
-        Write-CheckResult -Name "attachment-exists:$attachmentLabel" -Passed $attachmentExists
+            if ($isSkipped) {
+                Write-CheckResult -Name "$materialsFile/attachment-declared:$attachmentLabel" -Passed (-not $isResume)
+                continue
+            }
 
-        if ($isResume -and $attachmentExists) {
-            $resumeFullPath = $attachmentFullPath
+            $pathSafe = -not [System.IO.Path]::IsPathRooted($declaredPath)
+            $attachmentFullPath = $null
+            if ($pathSafe) {
+                $attachmentFullPath = [System.IO.Path]::GetFullPath((Join-Path $workspaceRoot $declaredPath))
+                $workspacePrefix = $workspaceRoot.TrimEnd([System.IO.Path]::DirectorySeparatorChar) + [System.IO.Path]::DirectorySeparatorChar
+                $pathSafe = $attachmentFullPath.StartsWith($workspacePrefix, [System.StringComparison]::OrdinalIgnoreCase)
+            }
+            Write-CheckResult -Name "$materialsFile/attachment-path-safe:$attachmentLabel" -Passed $pathSafe
+
+            $attachmentExists = $pathSafe -and (Test-Path -LiteralPath $attachmentFullPath -PathType Leaf)
+            Write-CheckResult -Name "$materialsFile/attachment-exists:$attachmentLabel" -Passed $attachmentExists
         }
     }
-}
 
-$orderedCategories = @(
-    '教育经历',
-    '实习经历',
-    '校园 / 社会经历',
-    '工作经历',
-    '项目经历',
-    '竞赛获奖',
-    '证书'
-)
+    $orderedCategories = @(
+        '教育经历',
+        '实习经历',
+        '校园 / 社会经历',
+        '工作经历',
+        '项目经历',
+        '竞赛获奖',
+        '证书'
+    )
 
-if ($null -ne $materialsText) {
-    foreach ($category in $orderedCategories) {
-        $sectionPattern = '(?ms)^##[ \t]+' + [regex]::Escape($category) + '[ \t]*\r?\n(?<body>.*?)(?=^##[ \t]+|\z)'
-        $sectionMatch = [regex]::Match($materialsText, $sectionPattern)
-        if (-not $sectionMatch.Success) {
-            continue
+    if ($null -ne $materialsText) {
+        foreach ($category in $orderedCategories) {
+            $sectionPattern = '(?ms)^##[ \t]+' + [regex]::Escape($category) + '[ \t]*\r?\n(?<body>.*?)(?=^##[ \t]+|\z)'
+            $sectionMatch = [regex]::Match($materialsText, $sectionPattern)
+            if (-not $sectionMatch.Success) {
+                continue
+            }
+
+            $entryMatches = [regex]::Matches($sectionMatch.Groups['body'].Value, '(?ms)^###[ \t]+[^\r\n]+\r?\n(?<body>.*?)(?=^###[ \t]+|\z)')
+            $records = @()
+            for ($entryIndex = 0; $entryIndex -lt $entryMatches.Count; $entryIndex += 1) {
+                $entryBody = $entryMatches[$entryIndex].Groups['body'].Value
+                $startMatch = [regex]::Match($entryBody, '(?m)^-[ \t]*开始时间[：:][ \t]*(?<value>[^\r\n]*)')
+                $endMatch = [regex]::Match($entryBody, '(?m)^-[ \t]*结束时间[：:][ \t]*(?<value>[^\r\n]*)')
+                $startValue = if ($startMatch.Success) { $startMatch.Groups['value'].Value } else { '' }
+                $endValue = if ($endMatch.Success) { $endMatch.Groups['value'].Value } else { '' }
+                $startKey = ConvertTo-DateKey -Value $startValue
+                $endKey = ConvertTo-DateKey -Value $endValue
+                Write-CheckResult -Name "$materialsFile/date-format:$($category):$($entryIndex + 1)" -Passed ($startKey.Valid -and $endKey.Valid)
+                $records += [pscustomobject]@{ Start = $startKey; End = $endKey }
+            }
+
+            for ($recordIndex = 0; $recordIndex -lt ($records.Count - 1); $recordIndex += 1) {
+                $comparison = Compare-RecordOrder -Left $records[$recordIndex] -Right $records[$recordIndex + 1]
+                Write-CheckResult -Name "$materialsFile/record-order:$($category):$($recordIndex + 1)" -Passed ($comparison -ge 0)
+            }
         }
-
-        $entryMatches = [regex]::Matches($sectionMatch.Groups['body'].Value, '(?ms)^###[ \t]+[^\r\n]+\r?\n(?<body>.*?)(?=^###[ \t]+|\z)')
-        $records = @()
-        for ($entryIndex = 0; $entryIndex -lt $entryMatches.Count; $entryIndex += 1) {
-            $entryBody = $entryMatches[$entryIndex].Groups['body'].Value
-            $startMatch = [regex]::Match($entryBody, '(?m)^-[ \t]*开始时间[：:][ \t]*(?<value>[^\r\n]*)')
-            $endMatch = [regex]::Match($entryBody, '(?m)^-[ \t]*结束时间[：:][ \t]*(?<value>[^\r\n]*)')
-            $startValue = if ($startMatch.Success) { $startMatch.Groups['value'].Value } else { '' }
-            $endValue = if ($endMatch.Success) { $endMatch.Groups['value'].Value } else { '' }
-            $startKey = ConvertTo-DateKey -Value $startValue
-            $endKey = ConvertTo-DateKey -Value $endValue
-            Write-CheckResult -Name "date-format:$($category):$($entryIndex + 1)" -Passed ($startKey.Valid -and $endKey.Valid)
-            $records += [pscustomobject]@{ Start = $startKey; End = $endKey }
-        }
-
-        for ($recordIndex = 0; $recordIndex -lt ($records.Count - 1); $recordIndex += 1) {
-            $comparison = Compare-RecordOrder -Left $records[$recordIndex] -Right $records[$recordIndex + 1]
-            Write-CheckResult -Name "record-order:$($category):$($recordIndex + 1)" -Passed ($comparison -ge 0)
-        }
-    }
-}
-
-$hashStatePath = Join-Path $workspaceRoot '.resume.sha256'
-if ($InitializeResumeHash) {
-    $canInitialize = $null -ne $resumeFullPath
-    Write-CheckResult -Name 'resume-hash-initializable' -Passed $canInitialize
-    if ($canInitialize) {
-        $resumeHash = (Get-FileHash -LiteralPath $resumeFullPath -Algorithm SHA256).Hash
-        Set-Content -LiteralPath $hashStatePath -Value $resumeHash -Encoding ASCII
-    }
-}
-
-$hashStateExists = Test-Path -LiteralPath $hashStatePath -PathType Leaf
-Write-CheckResult -Name 'resume-hash-state-exists' -Passed $hashStateExists
-if ($hashStateExists -and $null -ne $resumeFullPath) {
-    $expectedHash = (Get-Content -LiteralPath $hashStatePath -Raw -Encoding ASCII).Trim()
-    $hashStateValid = $expectedHash -match '^[0-9A-Fa-f]{64}$'
-    Write-CheckResult -Name 'resume-hash-state-valid' -Passed $hashStateValid
-    if ($hashStateValid) {
-        $actualHash = (Get-FileHash -LiteralPath $resumeFullPath -Algorithm SHA256).Hash
-        Write-CheckResult -Name 'resume-hash-matches' -Passed ($actualHash -eq $expectedHash)
     }
 }
 

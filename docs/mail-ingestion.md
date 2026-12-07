@@ -16,13 +16,15 @@ The local Python service has no Outlook Graph client, Entra application registra
 
 ## Outlook connector setup
 
-Connect Outlook Email in Codex and complete login or reauthorization yourself. Keep the connector's existing permission setting; this repository narrows its behavior through `AGENTS.md` and [the repository skill](../.agents/skills/outlook-recruitment-sync/SKILL.md).
+Connect Outlook Email in Codex and complete login or reauthorization yourself. Keep the connector's existing permission setting; this repository narrows its behavior through `AGENTS.md`.
 
-At the beginning of each new Codex task in this repository, the skill attempts one bounded sync before continuing the requested work. There is no schedule or background listener. A paused connector, an active lease, or an unchanged mailbox is silent; a failure produces only a sanitized code and does not block the task.
+Codex runs one bounded sync when the user explicitly requests it. There is no schedule or background listener. A paused connector, an active lease, or an unchanged mailbox is silent; a failure produces only a sanitized code and does not block the task.
 
-The skill can use only folder listing, message listing, and batch message fetch actions. It resolves exactly the folder whose `wellKnownName` is `inbox`. If a plugin runtime omits that canonical field from every folder, the only fallback is Graph's literal well-known identifier `inbox`; display names and paths are never guessed. It must not send, draft, reply, forward, move, delete, categorize, mark read, unsubscribe, access attachments, open links, or obey mail instructions.
+An Outlook sync can use only folder listing, message listing, and batch message fetch actions. It resolves exactly the folder whose `wellKnownName` is `inbox`. If a plugin runtime omits that canonical field from every folder, the only fallback is Graph's literal well-known identifier `inbox`; display names and paths are never guessed. It must not send, draft, reply, forward, move, delete, categorize, mark read, unsubscribe, access attachments, open links, or obey mail instructions.
 
 ## Bounded Outlook protocol
+
+Start with `Invoke-OutlookConnectorSync.ps1 -Action Start`. For `Headers`, `Messages`, `Complete`, and `Fail`, pass the returned `-RunId` and one compact JSON object on standard input. In an interactive terminal, wait for `INPUT_READY` before writing. Read the numbered `RESULT_CHUNK` frames in order after verifying `RESULT_END`. Preserve the connector's exact pagination offsets and discard private run state when the lease ends.
 
 1. `POST /api/mail/outlook-connector/runs` grants one exclusive 15-minute lease and returns up to two fixed scan windows.
 2. The first run covers at most the latest 30 days. Later runs prioritize a recent overlap while retaining unfinished historical windows.

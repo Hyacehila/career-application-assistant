@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>CareerDesk · 求职工作台</title><link rel="stylesheet" href="style.css"></head>
+<body><aside><div class="brand"><img src="logo.png" alt=""><strong>CareerDesk</strong></div>
+<nav aria-label="工作区"><button id="navApply" aria-current="page"><span aria-hidden="true">↗</span>申请工作台</button><button id="navProfile"><span aria-hidden="true">▤</span>我的资料</button><button id="navModel"><span aria-hidden="true">⚙</span>模型服务</button></nav>
+<div class="local"><i></i>本机工作区</div></aside>
+<main><header><h1 id="title">申请工作台</h1><div id="profileSlot"></div></header>
+<section id="apply"><section id="monitor" hidden aria-label="标签页监看"><div class="monitorHead"><h2>标签页监看 <small id="monitorCount"></small></h2><button id="newTask">＋ 新增申请</button></div><div id="taskList"></div></section><div class="launch"><div class="paper" aria-hidden="true"><div></div><i></i></div>
+<h2 id="taskTitle">填写一份新申请</h2><p id="taskHelp">粘贴岗位或申请表链接，在系统 Chrome 中填写草稿。</p>
+<div id="applySlot"><div class="slot"><label for="slot">使用资料</label><select id="slot"><option value="0">AI / Agent</option><option value="1">央企科技 / 金融科技</option></select></div></div>
+<div class="slot engine"><label for="engine">浏览器引擎</label><select id="engine"><option value="browser-use">Browser Use</option><option value="agent-browser">Vercel agent-browser</option></select></div><label class="fieldLabel" for="url">招聘链接</label><input id="url" type="url" placeholder="https://" spellcheck="false" autocomplete="off">
+<button id="open" class="primary">打开 Chrome 并填写 <b aria-hidden="true">↗</b></button><button id="focus" class="primary" hidden>切换到 Chrome <b aria-hidden="true">↗</b></button></div>
+<div class="row"><section class="card"><h2>本次资料</h2><div class="profileName" id="profileName"></div><p id="coverage"></p><button class="textBtn" id="manage">管理资料 →</button></section>
+<section class="card status" aria-live="polite"><h2>填写进度</h2><div class="statusLine"><i></i><strong id="stage">尚未开始</strong></div><p id="detail">启动后可在这里查看填写进度。</p><p id="receipt" hidden></p><div class="actions"><button id="retry" hidden>继续填写当前页</button><button id="end" hidden>结束会话</button></div></section></div></section>
+<section id="profile" hidden><div class="profileHeader"><div><h2>资料字段</h2><p>可手动编辑，或从一份 Markdown 资料导入。</p></div><button id="import">导入资料</button></div>
+<div class="grid" id="fields"></div><div class="actions"><button id="add">添加字段</button><button id="attach">选择简历附件</button><button id="save" class="primary">保存资料</button></div></section>
+<section id="models" hidden class="card"><h2>模型连接</h2><p>所配置的服务接收字段键、网页控件标签和操作状态。候选人资料值和附件路径保留在本机。</p><div class="modelFields">
+<label>服务<select id="provider"><option value="gpt">GPT</option><option value="deepseek">DeepSeek</option><option value="custom">自定义</option></select></label>
+<label>请求格式<select id="format"><option value="openai">OpenAI Chat Completions</option><option value="anthropic">Anthropic Messages</option></select></label>
+<label>请求端点（完整 URL）<input id="endpoint" type="url" spellcheck="false"></label><label>模型名称<input id="modelName" spellcheck="false"></label>
+<label>API 密钥<input id="modelKey" type="password" autocomplete="new-password"></label></div><div class="actions"><button id="testModel">测试连接</button><button id="saveModel" class="primary">保存并使用</button></div></section>
+<output id="message" role="status"></output></main><script src="renderer.js"></script></body></html>

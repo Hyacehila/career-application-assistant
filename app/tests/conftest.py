@@ -14,11 +14,10 @@ if str(APP_DIR) not in sys.path:
 
 @pytest.fixture
 def private_root(tmp_path: Path) -> Path:
-    """A temporary private/ overlay with the required materials file."""
+    """A temporary private/ overlay for the isolated test database."""
 
     root = tmp_path / "private"
     root.mkdir()
-    (root / "resume_materials.md").write_text("placeholder\n", encoding="utf-8")
     return root
 
 

@@ -2,6 +2,8 @@
 /private/
 /.local/
 /resume_materials.md
+/resume_materials_net.md
+/求职资料库_央企科技_金融科技版.md
 /.resume.sha256
 /private-workspace/
 *.sqlite
@@ -52,6 +54,8 @@
 .idea/
 .codex/
 .playwright-cli/
+/output/
+/tmp/
 
 # Operating-system files
 .DS_Store

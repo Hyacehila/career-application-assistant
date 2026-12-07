@@ -59,13 +59,16 @@ def test_private_overlay_initializer_is_safe_and_idempotent(tmp_path: Path) -> N
 
     first = _run_script(script, cwd=root)
     assert first.returncode == 0, first.stdout + first.stderr
-    materials = private_root / "resume_materials.md"
+    materials = private_root / "resume_materials_net.md"
+    finance_materials = private_root / "求职资料库_央企科技_金融科技版.md"
     preferences = private_root / "job_search_preferences.md"
     assert materials.read_text(encoding="utf-8") == "# Public placeholder\n"
+    assert finance_materials.read_text(encoding="utf-8") == "# Public placeholder\n"
     assert preferences.read_text(encoding="utf-8") == "# Discovery placeholder\n"
     assert unrelated.read_text(encoding="utf-8") == "synthetic marker"
 
     materials.write_text("synthetic existing materials", encoding="utf-8")
+    finance_materials.write_text("synthetic existing finance materials", encoding="utf-8")
     preferences.write_text("synthetic existing preferences", encoding="utf-8")
     (root / "resume_materials.example.md").write_text("changed template", encoding="utf-8")
     (root / "job_search_preferences.example.md").write_text(
@@ -75,12 +78,13 @@ def test_private_overlay_initializer_is_safe_and_idempotent(tmp_path: Path) -> N
     assert second.returncode == 0, second.stdout + second.stderr
     assert materials.read_text(encoding="utf-8") == "synthetic existing materials"
     assert preferences.read_text(encoding="utf-8") == "synthetic existing preferences"
-    assert second.stdout.count("was not read or changed") == 2
+    assert finance_materials.read_text(encoding="utf-8") == "synthetic existing finance materials"
+    assert second.stdout.count("was not read or changed") == 3
     assert unrelated.read_text(encoding="utf-8") == "synthetic marker"
 
 
 @pytest.mark.parametrize(
-    "existing_name", ["resume_materials.md", "job_search_preferences.md"]
+    "existing_name", ["resume_materials_net.md", "求职资料库_央企科技_金融科技版.md", "job_search_preferences.md"]
 )
 def test_private_overlay_initializer_creates_only_the_missing_file(
     tmp_path: Path, existing_name: str
@@ -96,11 +100,13 @@ def test_private_overlay_initializer_creates_only_the_missing_file(
     assert result.returncode == 0, result.stdout + result.stderr
     assert existing.read_text(encoding="utf-8") == "synthetic existing content"
     expected = {
-        "resume_materials.md": "# Public placeholder\n",
+        "resume_materials_net.md": "# Public placeholder\n",
+        "求职资料库_央企科技_金融科技版.md": "# Public placeholder\n",
         "job_search_preferences.md": "# Discovery placeholder\n",
     }
-    missing_name = next(name for name in expected if name != existing_name)
-    assert (private_root / missing_name).read_text(encoding="utf-8") == expected[missing_name]
+    for name, placeholder in expected.items():
+        if name != existing_name:
+            assert (private_root / name).read_text(encoding="utf-8") == placeholder
 
 
 @pytest.mark.parametrize("conflict", ["private", "materials", "preferences"])
@@ -111,12 +117,46 @@ def test_private_overlay_initializer_rejects_conflicting_paths(
     if conflict == "private":
         (root / "private").write_text("synthetic conflict", encoding="utf-8")
     elif conflict == "materials":
-        (root / "private" / "resume_materials.md").mkdir(parents=True)
+        (root / "private" / "resume_materials_net.md").mkdir(parents=True)
     else:
         (root / "private" / "job_search_preferences.md").mkdir(parents=True)
 
     result = _run_script(script, cwd=root)
     assert result.returncode != 0
+
+
+def test_private_workspace_checks_each_material_version(tmp_path: Path) -> None:
+    root = tmp_path / "public-repository"
+    scripts = root / "scripts"
+    scripts.mkdir(parents=True)
+    subprocess.run(["git", "init", "-q", str(root)], check=True)
+    (root / ".gitignore").write_text("/private/\n", encoding="utf-8")
+    shutil.copy2(REPOSITORY_ROOT / "AGENTS.md", root / "AGENTS.md")
+    script = scripts / "Test-PrivateWorkspace.ps1"
+    shutil.copy2(REPOSITORY_ROOT / "scripts" / script.name, script)
+
+    private = root / "private"
+    private.mkdir()
+    (private / "resume.txt").write_text("synthetic attachment", encoding="utf-8")
+    (private / "job_search_preferences.md").write_text(
+        "## 岗位范围\n## 优先方向\n## JD 判断偏好\n", encoding="utf-8"
+    )
+    contents = (
+        "## 附件与外链资料\n- 简历附件：resume.txt\n"
+        "## 基本信息\n## 投递默认值与授权\n"
+        "### 经历与成果的填写顺序\n### 声明与自愿披露授权\n"
+    )
+    (private / "resume_materials_net.md").write_text(contents, encoding="utf-8")
+    finance = private / "求职资料库_央企科技_金融科技版.md"
+    finance.write_text(contents, encoding="utf-8")
+
+    result = _run_script(script, cwd=root)
+    assert result.returncode == 0, result.stdout + result.stderr
+
+    finance.write_text(contents.replace("resume.txt", "missing.txt"), encoding="utf-8")
+    result = _run_script(script, cwd=root)
+    assert result.returncode != 0
+    assert f"FAIL: {finance.name}/attachment-exists" in result.stdout
 
 
 def _port_is_free(port: int) -> bool:

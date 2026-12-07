@@ -86,11 +86,12 @@ pwsh -NoProfile -File .\scripts\Test-Environment.ps1 -Mode Standard
 
 Open [http://127.0.0.1:8000](http://127.0.0.1:8000). The standard service accepts only the fixed `private/applications.sqlite` data file and listens only on loopback.
 
-The initializer is safe to repeat: it creates missing `private/resume_materials.md` and `private/job_search_preferences.md` files from their public placeholder templates, without reading or replacing either existing file. Complete setup and validation are covered in [Getting started](docs/getting-started.md).
+The initializer is safe to repeat: it creates missing `private/resume_materials_net.md` and `private/求职资料库_央企科技_金融科技版.md` and `private/job_search_preferences.md` files from their public placeholder templates, without reading or replacing any existing overlay file. Complete setup and validation are covered in [Getting started](docs/getting-started.md).
 
 ## Features
 
-- A repository-scoped `$job-discovery` skill that uses private search preferences to select relevant career-site filters, traverses their accessible result pages without a fixed job quota, reads plausible job descriptions in depth, and produces an evidence-backed shortlist without saving or applying.
+- Read-only role discovery on employer sites supplied in the current request, with evidence from job descriptions and the applicable local materials.
+- [CareerDesk for Windows](app/browser-agent/README.md) provides a separate workbench for preparing application drafts and stopping for review.
 - Five-column board and detailed table with search, filters, sorting, pagination, responsive layout, details, next actions, and soft deletion.
 - Ten precise statuses represented as append-only, validated timeline events; `applied` always requires explicit user confirmation.
 - Typed Agent endpoints and a PowerShell wrapper for recording prepared forms and later status updates without direct SQLite access.

@@ -17,6 +17,7 @@ DOCS_FILES = {
     "application-workflow.zh-CN.md",
     "mail-ingestion.md",
     "mail-ingestion.zh-CN.md",
+    "mokahr-form-automation.md",
     "security-and-privacy.md",
     "security-and-privacy.zh-CN.md",
     "development.md",

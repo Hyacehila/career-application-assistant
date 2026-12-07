@@ -27,6 +27,7 @@ $documentationFiles = @(
     'docs/application-workflow.zh-CN.md',
     'docs/mail-ingestion.md',
     'docs/mail-ingestion.zh-CN.md',
+    'docs/mokahr-form-automation.md',
     'docs/security-and-privacy.md',
     'docs/security-and-privacy.zh-CN.md',
     'docs/development.md',
@@ -45,11 +46,6 @@ $githubFiles = @(
     '.github/ISSUE_TEMPLATE/feature_request.yml',
     '.github/ISSUE_TEMPLATE/config.yml',
     '.github/workflows/ci.yml'
-)
-
-$skillFiles = @(
-    '.agents/skills/job-discovery/SKILL.md',
-    '.agents/skills/outlook-recruitment-sync/SKILL.md'
 )
 
 $publicScreenshotFiles = @(
@@ -76,7 +72,6 @@ $allowedExactFiles = @(
     $communityFiles
     $documentationFiles | Where-Object { $_ -like 'docs/*' }
     $githubFiles
-    $skillFiles
     $publicScreenshotFiles
 ) | Select-Object -Unique
 
@@ -85,7 +80,6 @@ $requiredFiles = @(
     $communityFiles
     $documentationFiles | Where-Object { $_ -like 'docs/*' }
     $githubFiles
-    $skillFiles
     $publicScreenshotFiles
     'app/README.md',
     'app/server.py',
@@ -122,7 +116,8 @@ $requiredFiles = @(
 ) | Select-Object -Unique
 
 $forbiddenPathPatterns = @(
-    '(^|/)resume_materials\.md$',
+    '(^|/)resume_materials(?:_net)?\.md$',
+    '(^|/)求职资料库_央企科技_金融科技版\.md$',
     '(^|/)job_search_preferences\.md$',
     '(^|/)\.resume\.sha256$',
     '(^|/)(private|private-workspace)(/|$)',
@@ -450,7 +445,7 @@ function Invoke-PolicySelfTest {
         'app/tests/test_public_documentation.py',
         'app/tests/test_public_scripts.py',
         'app/tests/test_startup.py'
-    ) + $communityFiles + ($documentationFiles | Where-Object { $_ -like 'docs/*' }) + $githubFiles + $skillFiles
+    ) + $communityFiles + ($documentationFiles | Where-Object { $_ -like 'docs/*' }) + $githubFiles
 
     $allowedSamples = @(
         'README.md',
@@ -458,7 +453,6 @@ function Invoke-PolicySelfTest {
         'docs/assets/screenshots/career-application-assistant-hero.png',
         'docs/assets/screenshots/demo-board.png',
         'docs/assets/screenshots/demo-assessment-detail.png',
-        '.agents/skills/job-discovery/SKILL.md',
         'app/backend/app.py',
         'scripts/Start-Demo.ps1',
         'docs/security-and-privacy.zh-CN.md',
@@ -467,6 +461,8 @@ function Invoke-PolicySelfTest {
     )
     $rejectedSamples = @(
         'private/resume_materials.md',
+        'resume_materials_net.md',
+        '求职资料库_央企科技_金融科技版.md',
         'private/job_search_preferences.md',
         'job_search_preferences.md',
         'docs/unreviewed.md',
@@ -667,14 +663,15 @@ $repositoryRoot = ($repositoryRoot -join '').Trim()
 Set-Location -LiteralPath $repositoryRoot
 
 if ($Staged) {
-    $stagedPaths = @(& git diff --cached --name-only --diff-filter=ACDMR)
-    Write-CheckResult -Name 'staged-change-present' -Passed ($stagedPaths.Count -gt 0)
+    $stagedChanges = @(& git -c core.quotepath=false diff --cached --name-only)
+    Write-CheckResult -Name 'staged-change-present' -Passed ($stagedChanges.Count -gt 0)
+    $stagedPaths = @(& git -c core.quotepath=false diff --cached --name-only --diff-filter=ACMRT)
     Write-CheckResult -Name 'staged-path-allowlist' -Passed (
         @($stagedPaths | Where-Object { -not (Test-AllowedPublicPath -Path $_) }).Count -eq 0
     )
 }
 
-$trackedFiles = @(& git ls-files) | Where-Object { -not [string]::IsNullOrWhiteSpace($_) } | Sort-Object
+$trackedFiles = @(& git -c core.quotepath=false ls-files) | Where-Object { -not [string]::IsNullOrWhiteSpace($_) } | Sort-Object
 $missingRequiredFiles = @($requiredFiles | Where-Object { $_ -notin $trackedFiles })
 Write-CheckResult -Name 'required-public-files-present' -Passed ($missingRequiredFiles.Count -eq 0)
 Write-CheckResult -Name 'tracked-file-allowlist' -Passed (
@@ -711,7 +708,7 @@ $untrackedLines = @(
 )
 Write-CheckResult -Name 'untracked-files-absent' -Passed ($untrackedLines.Count -eq 0)
 
-$textExtensions = @('.md', '.ps1', '.txt', '.json', '.yml', '.yaml', '.py', '.js', '.ts', '.tsx', '.css', '.html', '.gitignore', '.toml')
+$textExtensions = @('.md', '.ps1', '.txt', '.json', '.mjs', '.cjs', '.cs', '.yml', '.yaml', '.py', '.js', '.ts', '.tsx', '.css', '.html', '.gitignore', '.toml')
 $sensitivePatterns = @(
     '(?<!\d)1[3-9]\d{9}(?!\d)',
     '(?<!\d)\d{17}[\dXx](?!\d)',
@@ -793,7 +790,8 @@ $requiredAgentRules = @(
     '背景调查授权始终停止询问',
     '不愿自我披露',
     '最终提交',
-    'private/resume_materials.md',
+    'private/resume_materials_net.md',
+    'private/求职资料库_央企科技_金融科技版.md',
     'private/job_search_preferences.md',
     '不设置固定页数或岗位数量上限',
     '不能把单个关键词结果视为全站结果',
