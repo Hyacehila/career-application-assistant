@@ -58,4 +58,4 @@ foreach ($overlayFile in $overlayFiles) {
 }
 
 Write-Output 'RESULT: PASS'
-Write-Output 'Place personal attachments and applications.sqlite directly in private/.'
+Write-Output 'Place the declared personal attachments in private/.'

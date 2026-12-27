@@ -2,9 +2,11 @@
 
 English | [简体中文](application-workflow.zh-CN.md)
 
-The product supports one human-controlled loop: prepare the current recruitment form to the final-submit boundary, review and submit it yourself, then track later progress as structured events.
+## Discover roles
 
-## Prepare an application
+Give Codex public HTTPS links to company recruitment pages and your search requirements. It filters listings, reads descriptions and reports the evidence, gaps and coverage. Discovery is read-only. Select a role and request form preparation separately.
+
+## Prepare an application with Codex
 
 1. Start Codex from the repository root so it loads [AGENTS.md](../AGENTS.md).
 2. Connect the Codex Chrome extension and personally open the recruitment application page. Codex may operate only the already-open page in the current application flow.
@@ -14,59 +16,10 @@ The product supports one human-controlled loop: prepare the current recruitment 
 
 The review summary omits sensitive values. It lists only filled modules, uploaded attachment filenames, declaration categories, remaining questions, and the location or name of the final-submit control.
 
-## Record the prepared state
+## Prepare an application with CareerDesk
 
-Before presenting the review summary, Codex uses the typed wrapper rather than SQL or arbitrary HTTP:
+Add the role URL, choose one profile and start filling. Use the detail view to supply missing information or return to Chrome for verification. Pause and release any other tool controlling the same tab first. See the [desktop guide](../app/browser-agent/windows/使用说明.md).
 
-```powershell
-pwsh -NoProfile -File .\scripts\Invoke-BoardAgent.ps1 `
-  -Action FillCompleted `
-  -CompanyName 'Example Company' `
-  -JobTitle 'Example Role' `
-  -JobCode 'EXAMPLE-001' `
-  -Location 'Shanghai' `
-  -JobUrl 'https://jobs.example.test/example-001'
-```
+## Review, submit and archive
 
-The wrapper verifies that the fixed loopback service has the expected identity and standard mode. `FillCompleted` is idempotent and creates or matches a `pending_review` record. The board labels this status **Awaiting submission confirmation**: the form is prepared, but it still awaits your personal review and confirmation of final submission. This is an expected workflow state, not a query or data error. It never means submitted and cannot append `applied`.
-
-You then review every field and attachment and personally perform the final submission.
-
-## Confirm submission
-
-Only after you explicitly confirm that you personally completed final submission may Codex append an `applied` event with `EventSource user_confirmation`. Prefer the trusted record ID from the earlier summary or the board:
-
-```powershell
-pwsh -NoProfile -File .\scripts\Invoke-BoardAgent.ps1 `
-  -Action StatusUpdate `
-  -ApplicationId 42 `
-  -Stage applied `
-  -EventDate 2026-08-30 `
-  -EventSource user_confirmation
-```
-
-No browser callback, email, demo operation, or inferred page state may create this event.
-
-## Track later events
-
-The timeline uses ten statuses grouped into five board columns:
-
-| Board column | Statuses |
-| --- | --- |
-| Awaiting submission confirmation | `pending_review` |
-| Applied | `applied` |
-| Assessment | `assessment` |
-| Interview | `interview_1`, `interview_2`, `interview_3`, `interview_hr` |
-| Ended | `offer`, `rejected`, `withdrawn` |
-
-Status changes append validated events; they do not rewrite `current_status` directly. Assessment and interview updates require the dates defined by the API. Interview names must map exactly to first, second, third, or HR interview. A message that provides only a date leaves time empty rather than inventing midnight.
-
-Matching order is exact active application ID, normalized public job URL, company plus job code, then company plus role plus location. Matching must be unique. `409` conflicts and `422` validation failures cause the Agent to stop and ask; it must not alter request meaning to force an update. Ended records are never silently reopened.
-
-When you provide a notification in chat, remove unrelated private details first. Codex extracts only the structured stage and dates needed for the update and must not persist the original message, meeting link, verification code, or private contact information. Automated read-only mailbox intake follows the stricter rules in [Mail ingestion](mail-ingestion.md).
-
-## Manual board work
-
-The board and table show the same records with shared search and filters. You can create and edit job metadata, inspect the event timeline, update next actions, append a permitted event, correct event scheduling details while retaining its event ID, and soft-delete a record. Moving to Applied always requires the explicit personal-submission confirmation.
-
-On narrow screens the board becomes a single-stage list and details open in a bottom drawer. This responsive behavior does not change the loopback-only deployment boundary.
+Check each field, experience order, attachment and declaration on the hiring site. Decide whether to submit and complete that step yourself. A draft does not count as a submission. After submitting, choose “归档” or “补录投递” in CareerDesk. Check the role and date, confirm submission and save. Update later stages manually.

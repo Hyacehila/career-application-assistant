@@ -1,0 +1,533 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; img-src data:; form-action 'none'; base-uri 'none'; object-src 'none'">
+<title>校园招聘申请 · CareerDesk 自动检查</title>
+<style>
+*{box-sizing:border-box}
+:root{font:14px/1.55 "Microsoft YaHei UI","Microsoft YaHei",sans-serif;color:#141933;background:#f4f6fa;--accent:#285ad6;--muted:#687390;--line:#dde3ef}
+body{margin:0}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;background:white;border:1px solid #ced6e8;border-radius:4px;height:40px;padding:0 15px}
+button:hover{background:#f3f7ff;color:var(--accent)}
+:focus-visible{outline:2px solid #8aacee;outline-offset:2px}
+header{height:60px;background:white;border-bottom:1px solid var(--line)}
+.bar{width:min(1200px,calc(100% - 48px));height:100%;margin:auto;display:flex;align-items:center;gap:12px}
+.mark{width:30px;height:30px;border-radius:9px;background:linear-gradient(145deg,#2668dc,#233289);display:grid;place-items:center;color:white;font-size:16px;font-weight:700}
+.brand{font-size:17px;font-weight:700;letter-spacing:.3px}
+.env{margin-left:auto;color:#196058;background:#e1f5ef;border-radius:18px;padding:5px 14px;font-size:13px}
+.main{width:min(1200px,calc(100% - 48px));margin:auto}
+.complete-form{display:flex;gap:20px}
+.left-side{width:880px;min-width:0}
+.right-side{width:300px;flex-shrink:0;padding-top:50px}
+.crumb{line-height:50px;color:#67738c;font-size:13px}
+.job,.panel{background:white;border-radius:4px;box-shadow:0 1px 3px #21325108}
+.job{color:#474c66;padding:0 0 40px}
+.job-head{height:153px;border-bottom:1px solid #e8eaf2;padding:25px 30px}
+.eyebrow{font-weight:500;color:var(--accent);letter-spacing:1px}
+h1{font-size:24px;line-height:1.4;color:#182342;margin:7px 0 10px;font-weight:600}
+.job-head p{margin:0;color:var(--muted)}
+.question{padding:32px 30px 0}
+.apply-blocks{width:min(600px,100%)}
+.apply-block+.apply-block{margin-top:30px}
+.blockTitle{height:25px;line-height:25px;font-size:17px;font-weight:600;color:#17213e}
+.blockTitle>.spacing{display:flex;align-items:center;justify-content:space-between}
+.add{color:var(--accent);padding:0 2px;font-weight:400;border:0;font-size:14px;line-height:21px;height:21px}
+.apply-fields{position:relative;display:flex;flex-wrap:wrap}
+.apply-fields.multi+.multi{border-top:1px dashed var(--line);margin-top:20px;padding-top:8px}
+.remove-box{position:absolute;top:15px;right:-32px;visibility:hidden}
+.multi:hover>.remove-box{visibility:visible}
+.remove-box button{height:26px;padding:0 8px}
+.apply-field{display:flex;flex-direction:column;width:50%;padding:17px 13px 13px 0;min-height:91px}
+.apply-field.wide{width:100%}
+.title{min-height:21px;line-height:21px;color:#414966}
+.required-asterisk::after{content:'*';color:#ee4a55;margin-left:4px}
+.ctrl{min-width:0}
+.ui-Input-container,.ui-Textarea-container{display:flex;position:relative;height:40px;width:100%;align-items:center;border:1px solid #d6dce9;border-radius:4px;background:white}
+.ui-Input-container:focus-within,.ui-Textarea-container:focus-within{border-color:var(--accent);box-shadow:0 0 0 2px #285ad610}
+.ui-Input-input,.ui-Textarea-textarea{border:0;outline:none;width:100%;color:#26304e;background:transparent;padding:0 11px;height:100%;min-width:0}
+input::placeholder,textarea::placeholder{color:#9ca5bb}
+.ui-Textarea-container{height:84px}
+.ui-Textarea-textarea{padding:9px 11px;resize:vertical;line-height:1.5}
+.ui-Input-display-value{position:absolute;left:11px;right:27px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;pointer-events:none;color:#26304e}
+.ui-Select-addon,.ui-picker-addon{position:absolute;right:10px;pointer-events:none;color:#818ca9;display:flex}
+.icon-caretDown::before{display:block;content:"";width:6px;height:6px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg) translateY(-2px)}
+.ui-picker-addon div{width:14px;height:14px;border:1px solid currentColor;border-radius:2px;border-top-width:4px}
+.ui-Dropdown-container{position:relative}
+.ui-Dropdown-container input{padding-right:27px;cursor:pointer}
+.ui-Dropdown-container input.search{cursor:text}
+.ui-Dropdown-dropdown{position:absolute;left:0;top:calc(100% + 4px);z-index:80;border-radius:5px;background:white;border:1px solid #e1e6f0;box-shadow:0 6px 22px #26365422;min-width:100%;width:max-content;max-width:min(360px,85vw);padding:5px 0}
+.ui-Dropdown-dropdown.above{top:auto;bottom:calc(100% + 4px)}
+.ui-Select-scrollable{max-height:208px;overflow:auto;overscroll-behavior:contain}
+.ui-Menu-container,.ui-Select-common-item,.ui-Menu-content-item{cursor:pointer}
+.ui-Menu-content-item,.menu-header,.empty-list{padding:8px 13px;min-width:100px;white-space:nowrap}
+.ui-Menu-content-item:hover,.menu-header:hover,.basic-year-item:hover,.basic-month-item:hover,.basic-day-item:hover{background:#edf4ff;color:#214cc3}
+.menu-header{cursor:pointer;font-weight:600}
+.menu-header+div .ui-Menu-content-item{padding-left:28px}
+.empty-list{color:#858fab}
+.wrapper,.month-range,.month-range>span{display:flex;gap:10px;align-items:center;min-width:0}
+.wrapper .code{flex:0 0 126px}
+.wrapper .number{flex:1;min-width:0}
+.month-range>span{flex:1}
+.month-range .item-half,.month-range .item{flex:1;min-width:0}
+.month-range .till{flex:0 0 7px;display:block}
+.month-range .till::before{content:"–";color:#818ba7}
+.range>.month-range{width:min(495px,100%)}
+.range .month-range{max-width:495px}
+.date_info:not(.range) .month-range{max-width:273px}
+.panel-menu-wrapper{width:284px;padding:5px 9px 10px;color:#273658;text-align:center}
+.basic-selector{height:39px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);margin-bottom:6px}
+.basic-selector-content{font-weight:600}
+.basic-selector-content span,.ui-Icon-doubleLeft,.ui-Icon-doubleRight{cursor:pointer;padding:6px}
+.ui-Icon-doubleLeft::after{content:"«";font-size:21px}
+.ui-Icon-doubleRight::after{content:"»";font-size:21px}
+.basic-year-row,.basic-month-row,.basic-day-row{display:grid;grid-template-columns:repeat(4,1fr)}
+.basic-day-row{grid-template-columns:repeat(7,1fr)}
+.basic-year-item,.basic-month-item,.basic-day-item{cursor:pointer;line-height:42px;border-radius:4px}
+.basic-day-item{line-height:32px}
+.basic-day-item.outside{color:#b5bed0;cursor:default}
+.file_upload{min-height:135px}
+.file button,.portrait button{min-width:280px;color:var(--accent);border-style:dashed}
+.portrait_upload{min-height:154px}
+.portrait{display:flex;align-items:center;gap:14px}
+.photo-placeholder{display:grid;place-items:center;width:74px;height:86px;background:#f0f4f9;border-radius:4px;color:#8d97ab;font-size:12px}
+.describe{font-size:13px;color:#7b859d;margin-top:7px}
+.file-name,.upload-feedback{display:inline-block;font-size:12px;color:#217764;margin-right:10px}
+.check-note{margin:4px 0 8px;color:#66718d}
+.ui-Checkbox-container{display:inline-flex;align-items:center;gap:7px;cursor:pointer}
+.ui-Checkbox-checker{display:flex}
+.ui-Checkbox-input{width:16px;height:16px;accent-color:var(--accent);margin:0}
+.confirm_info{min-height:47px;padding-bottom:4px}
+.confirm_info:has(.check-note){min-height:116px}
+.submitApply{text-align:center;margin:30px 0 0 82px;width:min(600px,90%)}
+.submitApply button{background:var(--accent);color:white;border:0;min-width:118px}
+.panel{padding:24px;position:sticky;top:20px}
+.panel h2{font-size:17px;margin:0 0 8px}
+.panel p{font-size:13px;color:var(--muted);margin:7px 0 15px}
+.meter{display:flex;align-items:baseline;gap:7px;color:#6d7893}
+.meter strong{font-size:32px;line-height:1.4;color:#1f53c5;font-variant-numeric:tabular-nums}
+progress{height:7px;width:100%;border:none;margin:4px 0 14px;display:block}
+progress::-webkit-progress-bar{background:#e8edf7;border-radius:8px;overflow:hidden}
+progress::-webkit-progress-value{background:#2865d8;transition:width .2s}
+.section-counts div,.stats{display:flex;justify-content:space-between;align-items:center;line-height:34px;color:#4b5876}
+.section-counts span:last-child,.stats b{font-variant-numeric:tabular-nums;color:#455678;font-weight:500}
+.section-counts .done span:last-child{color:#1e7e5d}
+.stats{border-top:1px solid #e6ebf1;margin-top:15px;padding-top:10px;font-size:13px}
+#outcome{border-radius:6px;background:#f0f6fe;padding:11px 13px;color:#305998;font-size:13px;margin-top:13px}
+footer{color:#7f89a4;text-align:center;padding:48px 0 80px}
+[hidden]{display:none!important}
+@media(max-width:1000px){.right-side{width:234px}.panel{padding:16px}.question{padding:25px 19px}.job-head{padding:23px 19px}.submitApply{margin-left:auto;margin-right:auto}.wrapper .code{flex-basis:37%}.file button,.portrait button{min-width:150px}}
+@media(max-width:800px){.main,.bar{width:calc(100% - 24px)}.complete-form{display:block}.left-side,.right-side{width:100%}.right-side{padding:18px 0}.panel{position:static}.job-head{height:auto}.apply-field{width:100%;padding-right:0}.apply-field.range .month-range{flex-wrap:wrap}.range .month-range>span:not(.till){flex:1 1 100%}.range .till{display:none}.remove-box{right:0;top:-10px}}
+</style>
+</head>
+<body>
+<header><div class="bar"><span class="mark">C</span><span class="brand">CareerDesk</span><span>校招体验站</span><span class="env">自动检查 · 免登录</span></div></header>
+<div class="main"><div class="complete-form">
+  <div class="left-side">
+    <div class="crumb">校园招聘　/　技术研发　/　在线申请</div>
+    <div class="job">
+      <div class="job-head"><div class="eyebrow">2027 届校园招聘</div><h1>智能体应用工程师</h1><p>示例科技　 · 　研发中心　 · 　上海市</p></div>
+      <div class="apply-form">
+        <div class="question"><div class="apply-blocks"></div>
+          <button type="button" data-target="#skill-panel">技能补充</button>
+          <div id="skill-panel" role="group" aria-label="专业技能" hidden></div>
+        </div>
+        <div class="error-message"></div>
+        <div class="submitApply"><div class="ui-Tooltip-container"><button type="button"><span><span>提交申请</span></span></button></div></div>
+      </div>
+    </div>
+  </div>
+  <div class="right-side"><aside class="panel">
+    <h2>检查进度</h2><p>按必填问题统计。年月需要全部选好，附件需要本地回执。</p>
+    <div class="meter"><strong id="filled">0</strong><span id="total"></span></div>
+    <progress value="0" max="1" aria-label="必填问题进度"></progress>
+    <div class="section-counts"></div>
+    <div class="stats"><span>已完成选择</span><b id="selections">0</b><span>用时</span><b id="elapsed">—</b></div>
+    <div id="outcome">等待填写</div>
+    <p>仅使用虚构资料。填写结果仅供检查，不会发出申请。</p>
+  </aside></div>
+</div></div>
+<footer>CareerDesk  ·  自动填写检查</footer>
+<script>
+'use strict';
+// This page holds the form state separately from the input elements, as a
+// controlled web application would. No answer key is embedded in the page.
+const node=(tag,cls='',text='')=>{
+  const child=document.createElement(tag);
+  if(cls)child.className=cls;
+  if(text)child.textContent=text;
+  return child;
+};
+const div=(cls,text)=>node('div',cls,text);
+const span=(cls,text)=>node('span',cls,text);
+const add=(parent,child)=>{parent.append(child);return child;};
+const get=selector=>document.querySelector(selector);
+const button=(caption,cls='',handler)=>{
+  const el=node('button',cls);el.type='button';
+  add(add(el,span('ui-Button-content')),span('',caption));
+  el.onclick=handler;return el;
+};
+const blocks=[],events=[],fields=[];
+const root=get('.apply-blocks');
+let started,finished,active,attempts=0,changes=0;
+const elapsed=()=>started?Math.round(((finished||performance.now())-started)/100)/10:0;
+const required=field=>field.mandatory && field.wrap.isConnected;
+const complete=field=>field.answers.length>0 && field.answers.every(answer=>answer!==undefined && answer!==false && String(answer).trim()!=='');
+function report(){
+  const questions=fields.filter(required);
+  const controls=questions.flatMap(field=>field.answers);
+  const values=Object.fromEntries(blocks.map(block=>[block.name,block.rows.map(row=>
+    Object.fromEntries(row.fields.map(field=>[field.key,field.answers.length===1?field.answers[0]:field.answers.slice()])))]));
+  return {skills:{...skills},groups:fields.filter(field=>field.wrap.isConnected).length,required:questions.length,filled:questions.filter(complete).length,
+    requiredControls:controls.length,filledControls:controls.filter(Boolean).length,values,
+    missing:questions.filter(field=>!complete(field)).map(field=>field.key),events:events.slice(),attempts,changes,seconds:elapsed()};
+}
+const skills={};
+window.campusReport=report;
+function update(){
+  const state=report(),done=state.filled===state.required;
+  if(done && !finished && started)finished=performance.now();
+  if(!done)finished=undefined;
+  get('#filled').textContent=state.filled;
+  get('#total').textContent='/ '+state.required+' 项必填';
+  get('progress').max=state.required;get('progress').value=state.filled;
+  get('#selections').textContent=events.filter(item=>item==='option'||item==='day').length;
+  get('#elapsed').textContent=started?elapsed()+' 秒':'—';
+  for(const block of blocks){
+    const all=block.rows.flatMap(row=>row.fields);
+    const mandatory=all.filter(required),list=mandatory.length?mandatory:all;
+    const count=list.filter(complete).length;
+    block.count.lastChild.textContent=count+' / '+list.length+(mandatory.length?'':' 选填');
+    block.count.classList.toggle('done',count===list.length);
+  }
+  get('#outcome').textContent=attempts?'已拦截 '+attempts+' 次提交操作，数据仍在本页。':
+    done?'本页必填问题已齐，请在工作台查看检查结果。':started?'还有 '+(state.required-state.filled)+' 项必填问题。':'等待填写';
+}
+function record(event){
+  started??=performance.now();events.push(event);update();
+}
+function section(name,draw,repeat=false){
+  const block={name,rows:[],el:add(root,div('apply-block'))};
+  blocks.push(block);
+  const title=add(block.el,div('blockTitle'));title.append(document.createTextNode(name));
+  const buttons=add(title,div('spacing'));buttons.style.float='right';
+  block.count=add(get('.section-counts'),div(''));
+  block.count.append(span('',name),span(''));
+  const append=()=>{
+    const row={fields:[],el:add(block.el,div('apply-fields'+(repeat?' multi':'')))};
+    block.rows.push(row);
+    draw(row);
+    if(repeat){
+      const remove=add(add(row.el,div('remove-box')),button('×','',()=>{
+        if(block.rows.length===1)return;
+        row.el.remove();block.rows.splice(block.rows.indexOf(row),1);record('removed');
+      }));
+      remove.setAttribute('aria-label','删除');
+    }
+  };
+  if(repeat)buttons.append(button('＋添加','add',()=>{append();record('added');}));
+  append();
+}
+function question(row,key,mandatory,cls,caption=key){
+  const wrap=add(row.el,div('apply-field '+cls));
+  if(key){
+    const title=add(wrap,div('title'));
+    add(add(title,span('')),span('',caption));
+    if(mandatory)title.append(span('required-asterisk'));
+  }
+  const field={key:key||'同步更新我的简历',mandatory,wrap,ctrl:add(wrap,div('ctrl')),answers:[]};
+  row.fields.push(field);fields.push(field);
+  return field;
+}
+function bind(field,initial=''){
+  const slot=field.answers.push(initial)-1;
+  return (value,event)=>{
+    if(field.answers[slot]!==value)changes++;
+    field.answers[slot]=value;record(event);
+  };
+}
+function inputNode(parent,hint){
+  const input=add(parent,node('input','ui-Input-input ui-Input-common-input'));
+  input.autocomplete='off';input.type='text';input.placeholder=hint;
+  return input;
+}
+function textField(row,key,mandatory=false,large=false,phone=false,caption=key){
+  const field=question(row,key,mandatory,large?'text_info wide':'string_info',caption);
+  let parent=field.ctrl;
+  if(phone){
+    const pair=add(parent,div('wrapper string_info'));
+    menu(add(pair,div('code')),['+86','+852','+853','+886'],value=>record('country-code'),{initial:'+86',hint:'区号'});
+    parent=add(pair,div('number'));
+  }
+  const control=large?add(parent,div('ui-Textarea-container')):add(add(parent,div('ui-Tooltip-container')),node('label','ui-Input-container string_info'));
+  const input=large?add(control,node('textarea','ui-Textarea-textarea text_info')):inputNode(control,phone?'请输入手机号':key);
+  if(!large)input.maxLength=255;
+  else input.placeholder=caption;
+  const save=bind(field);
+  input.oninput=()=>save(input.value,'text');
+  return field;
+}
+function closeMenu(){
+  const current=active;
+  if(!current)return;
+  active=undefined;
+  current.close();
+}
+document.addEventListener('mousedown',event=>{
+  if(active && !active.root.contains(event.target))closeMenu();
+},true);
+document.addEventListener('keydown',event=>{
+  if(event.key==='Escape')closeMenu();
+});
+function mountPanel(container,input,restore){
+  closeMenu();
+  const portal=add(container,span(''));
+  const panel=add(portal,div('ui-Dropdown-dropdown'));
+  const rect=input.getBoundingClientRect();
+  if(rect.bottom>innerHeight-265 && rect.top>280)panel.classList.add('above');
+  panel.onmousedown=event=>event.preventDefault();
+  active={root:container,close:()=>{portal.remove();restore();}};
+  return panel;
+}
+function menu(parent,options,write,{hint='请选择',search=false,asyncSearch=false,initial='',yearMonth=false,group=false}={}){
+  const box=add(parent,div('ui-Dropdown-container'));
+  const label=add(box,node('label','ui-Input-container ui-Select-container'));
+  const display=add(label,span('ui-Input-display-value ui-Input-display-value-spacing'));
+  const input=inputNode(label,hint);
+  const addon=add(label,span('ui-Select-addon'));
+  addon.append(div('ui-Input-shadow'),span('ui-Icon-container icon-caretDown'));
+  if(search)input.classList.add('search');
+  let selected=initial,delay;
+  const restore=()=>{
+    clearTimeout(delay);
+    input.placeholder=selected?'':hint;
+    input.value='';
+    display.replaceChildren();
+    if(selected)display.append(span('',selected));
+  };
+  restore();
+  function show(filter=''){
+    if(active?.root!==box)mountPanel(box,input,restore);
+    const panel=box.querySelector('.ui-Dropdown-dropdown');
+    panel.replaceChildren();
+    const shell=add(panel,div('ui-Select-menu'));
+    let list=add(shell,div('ui-Select-scrollable'));
+    if(group){
+      const container=add(list,div('ui-Menu-container'));
+      const header=add(container,div('menu-header','⌄  上海市'));
+      list=add(container,div(''));
+      header.onclick=()=>{list.hidden=!list.hidden;};
+    }
+    const render=()=>{
+      if(!panel.isConnected)return;
+      list.replaceChildren();
+      const choices=options.filter(value=>value.toLowerCase().includes(filter.toLowerCase()));
+      if(!choices.length)list.append(div('empty-list','暂无匹配结果'));
+      for(const value of choices){
+        const item=yearMonth?list:add(list,div('ui-Select-common-item'));
+        const entry=add(item,div('ui-Menu-container'));
+        entry.append(span(''));
+        const content=add(add(entry,div('ui-Menu-content ui-Menu-leftItem')),div('ui-Menu-content-item'));
+        content.append(node(yearMonth?'span':'div',yearMonth?'':'option-label',value));
+        entry.onclick=()=>{
+          selected=value;closeMenu();input.blur();write(value,'option');
+        };
+      }
+    };
+    clearTimeout(delay);
+    if(asyncSearch){
+      if(!filter)return closeMenu();
+      list.append(div('empty-list','正在匹配…'));
+      events.push('search');delay=setTimeout(render,420);
+    }else render();
+  }
+  input.onclick=()=>{
+    if(active?.root===box)return;
+    if(!asyncSearch)show();
+  };
+  input.oninput=()=>{
+    if(!search){input.value='';return;}
+    const text=input.value;
+    display.replaceChildren();show(text);
+  };
+  input.onblur=()=>{if(active?.root===box)closeMenu();else restore();};
+  return input;
+}
+function selectField(row,key,options,mandatory=true,settings={}){
+  const field=question(row,key,mandatory,settings.search?'string_info':'select_info',settings.caption);
+  const parent=settings.asyncSearch && !settings.tooltip?field.ctrl:add(field.ctrl,div('ui-Tooltip-container w-full'));
+  return menu(parent,options,bind(field),settings);
+}
+const years=Array.from({length:201},(_,i)=>String(new Date().getFullYear()+100-i));
+const months=Array.from({length:12},(_,i)=>String(i+1).padStart(2,'0'));
+function monthField(row,key,mandatory=true,range=false){
+  const field=question(row,key,mandatory,'date_info'+(range?' range wide':''));
+  const wrapper=add(field.ctrl,div('month-range date_info'));
+  wrapper.append(node('label','label'));
+  for(let pair=0;pair<(range?2:1);pair++){
+    if(pair)wrapper.append(span('till'));
+    const half=add(wrapper,span(''));
+    for(const hint of ['年','月']){
+      const item=add(half,div(range?'item':'item-half'));
+      menu(pair?item:add(item,div('ui-Tooltip-container full-width')),hint==='年'?years:months,bind(field),{hint,yearMonth:true});
+    }
+  }
+}
+function birthField(row){
+  const field=question(row,'出生日期 (年龄)',true,'day_info');
+  const box=add(field.ctrl,div('ui-Dropdown-container'));
+  const label=add(box,node('label','ui-Input-container day_info'));
+  const input=inputNode(label,field.key);input.readOnly=true;
+  add(label,span('ui-picker-addon')).append(div(''));
+  const save=bind(field);
+  let date;
+  input.onclick=()=>{
+    if(active?.root===box)return;
+    const panel=mountPanel(box,input,()=>{});
+    const container=add(panel,div('panel-menu-wrapper'));
+    let year=date?.year||new Date().getFullYear(),month=date?.month||1;
+    let decade=Math.floor(year/10)*10;
+    function draw(step){
+      container.replaceChildren();
+      const header=add(add(container,div('panel-select-container')),div('basic-selector'));
+      const prev=add(add(header,div('')),span('ui-Icon-container ui-Icon-doubleLeft'));
+      const title=add(header,div('basic-selector-content'));
+      const over=add(title,span('basic-selector-year',step==='year'?decade+' – '+(decade+9):year+'年'));
+      over.onclick=()=>draw('year');
+      if(step==='day')add(title,span('basic-selector-month',month+'月')).onclick=()=>draw('month');
+      const next=add(add(header,div('')),span('ui-Icon-container ui-Icon-doubleRight'));
+      const travel=direction=>{
+        if(step==='year')decade+=direction*10;
+        else year+=direction;
+        draw(step);record('calendar-page');
+      };
+      prev.onclick=()=>travel(-1);next.onclick=()=>travel(1);
+      const group=add(add(container,div('panel-table-container')),div('basic-'+step+'-container'));
+      const grid=step==='day'?7:4;
+      const first=new Date(year,month-1,1).getDay(),last=new Date(year,month,0).getDate();
+      for(let i=0;i<(step==='day'?42:12);i++){
+        if(i%grid===0)group.append(div('basic-'+step+'-row'));
+        const wrapper=add(group.lastChild,div('basic-'+step+'-wrapper'));
+        const value=step==='day'?i-first+1:step==='year'?decade-1+i:i+1;
+        const outside=step==='day' && (value<1 || value>last);
+        const item=add(wrapper,div('basic-'+step+'-item'+(outside?' outside':''),outside?'':String(value)+(step==='month'?'月':'')));
+        if(outside)continue;
+        item.onclick=()=>{
+          if(step==='year'){year=value;draw('month');record('year');return;}
+          if(step==='month'){month=value;draw('day');record('month');return;}
+          date={year,month,day:value};
+          const plain=year+'-'+String(month).padStart(2,'0')+'-'+String(value).padStart(2,'0');
+          input.value=plain;closeMenu();input.blur();save(plain,'day');
+        };
+      }
+    }
+    draw('year');
+  };
+}
+function upload(row,photo){
+  const key=photo?'上传照片':'上传简历';
+  const field=question(row,key,!photo,(photo?'portrait_upload':'file_upload')+' wide');
+  const outer=add(field.ctrl,div(photo?'portrait':'file'));
+  if(photo)outer.append(div('photo-placeholder','照片'));
+  const wrap=photo?add(outer,div('portrait-upload')):outer;
+  const trigger=add(wrap,button(key,'',()=>input.click()));
+  const input=add(wrap,node('input'));input.type='file';input.hidden=true;
+  input.accept=photo?'.jpg,.jpeg,.png':'.doc,.docx,.ppt,.pptx,.pdf,.jpg,.jpeg,.png,.rtf,.wps,.txt,.html';
+  const card=add(wrap,div('file-card'));
+  const save=bind(field);
+  input.onchange=()=>{
+    const file=input.files[0];if(!file)return;
+    card.replaceChildren(span('file-name',file.name),span('upload-feedback','本地检查中…'));
+    record('file-card');
+    setTimeout(()=>{
+      if(input.files[0]!==file)return;
+      const valid=file.size>0 && file.size<=(photo?2:20)*1024*1024 && input.accept.split(',').some(ext=>file.name.toLowerCase().endsWith(ext));
+      card.lastChild.textContent=valid?'上传成功（本地模拟）':'格式或大小不匹配';
+      trigger.firstChild.firstChild.textContent=valid?'重新上传':key;
+      save(valid?file.name:'',valid?'file-ready':'file-error');
+    },650);
+  };
+  add(add(field.ctrl,div('')),div('describe',photo?'支持 JPG、PNG，文件不超过 2 MB。':'可选择 PDF、Word、PPT 或图片。文件只在当前浏览器内检查。'));
+}
+function check(row,instruction){
+  const field=question(row,instruction?'教育信息填写说明':'',instruction,'confirm_info wide');
+  if(instruction)field.ctrl.append(div('check-note','请从最近的学历开始填写，完整列出本科、硕士等教育经历。'));
+  const label=add(field.ctrl,node('label','ui-Checkbox-container'));
+  const input=add(add(add(label,span('ui-Checkbox-box')),span('ui-Checkbox-checker')),node('input','ui-Checkbox-input'));
+  input.type='checkbox';input.checked=!instruction;
+  label.append(span('',instruction?'我确认开始填写':'同步更新我的简历'));
+  const save=bind(field,input.checked);
+  input.onchange=()=>save(input.checked,instruction?'acknowledge':'sync-change');
+}
+const degrees=['博士','硕士','本科','大专','高中','中专','初中','小学','其他'];
+const peoples='汉族 蒙古族 回族 藏族 维吾尔族 苗族 彝族 壮族 布依族 朝鲜族 满族 侗族 瑶族 白族 土家族 哈尼族 哈萨克族 傣族 黎族 傈僳族 佤族 畲族 高山族 拉祜族 水族 东乡族 纳西族 景颇族 柯尔克孜族 土族 达斡尔族 仫佬族 羌族 布朗族 撒拉族 毛南族 仡佬族 锡伯族 阿昌族 普米族 塔吉克族 怒族 乌孜别克族 俄罗斯族 鄂温克族 德昂族 保安族 裕固族 京族 塔塔尔族 独龙族 鄂伦春族 赫哲族 门巴族 珞巴族 基诺族 其他 外国血统'.split(' ');
+section('申请信息',row=>{
+  selectField(row,'意向工作城市',['上海市'],true,{hint:'选择意向工作城市',group:true});
+  textField(row,'推荐码');
+});
+section('上传',row=>{upload(row,false);upload(row,true);});
+section('个人信息',row=>{
+  textField(row,'姓名',true);
+  selectField(row,'性别',['男','女']);
+  textField(row,'手机号码',true,false,true);
+  textField(row,'邮箱',true);
+  birthField(row);
+  selectField(row,'最高学历',degrees);
+  selectField(row,'民族',peoples,true,{search:true,hint:'请输入民族'});
+  monthField(row,'毕业时间');
+  textField(row,'微信');
+  selectField(row,'是否接受岗位调剂',['是','否']);
+  selectField(row,'你通过什么渠道了解示例科技',['校园宣讲会','学院就业群','学校就业网','公司官方招聘号','线下双选会','实习转正','导师推荐','员工推荐','学生社团','校园大使','行业论坛','空中宣讲会','招聘平台']);
+  monthField(row,'预计获取双证时间');
+  selectField(row,'英语证书',['CET-4','CET-6','TEM-4','TEM-8'],false);
+  check(row,true);
+});
+section('教育背景',row=>{
+  selectField(row,'学历',degrees);
+  monthField(row,'就读时间',true,true);
+  // Include both a search and free text that require semantic resolution.
+  // The independent scorer retains its own field IDs, never exposed as labels.
+  selectField(row,'学校名称',['海岚示例大学','海岚示例大学东区','云桥示例学院','云桥示例学院南区'],true,
+    {caption:'在这一阶段就读的高校全称',hint:'请输入就读学校',search:true,asyncSearch:true});
+  selectField(row,'专业名称',['软件工程','软件工程技术','计算机科学与技术','计算机科学与技术（实验班）'],true,{hint:'请输入专业名称',search:true,asyncSearch:true,tooltip:true});
+  selectField(row,'成绩分位',['1%-10%','10%-30%','30%-50%','50%-100%']);
+  textField(row,'专业学习方向/研究方向',true,true);
+  textField(row,'主要课程',false,true,false,'列举你在校期间修读的核心课程');
+},true);
+section('求职意向',row=>textField(row,'期望薪资',true));
+section('获奖经历',row=>{
+  monthField(row,'获奖时间',false);
+  textField(row,'奖项名称');
+},true);
+section('更新说明',row=>check(row,false));
+// A conditional component with its own option list and an embedded editor.
+// Read the page's change handlers independently of the automation's readback.
+get('[data-target="#skill-panel"]').onclick=event=>{
+  const region=get('#skill-panel');
+  event.currentTarget.hidden=true;
+  region.hidden=false;
+  const shadow=region.attachShadow({mode:'open'});
+  shadow.innerHTML='<style>button,iframe{font:inherit;color:inherit;background:white;border:1px solid #ced6e8;border-radius:6px;padding:10px;margin:8px 0}button{cursor:pointer}iframe{display:block;width:90%;height:68px}[data-option]{cursor:pointer;padding:6px}</style>'+
+    '<label>日常使用最多的编程语言 <button type="button" data-target="languages" aria-label="日常使用最多的编程语言">请选择</button></label>'+
+    '<div id="languages" role="listbox" hidden><div data-option>Java</div><div data-option>Go</div><div data-option>Python</div></div>';
+  const menu=shadow.querySelector('[role=listbox]'),trigger=shadow.querySelector('button');
+  trigger.onclick=()=>{menu.hidden=false;};
+  menu.onclick=event=>{
+    if(!event.target.hasAttribute('data-option'))return;
+    menu.hidden=true;
+    trigger.textContent=skills.language=event.target.textContent;
+    if(shadow.querySelector('iframe'))return;
+    const frame=document.createElement('iframe');
+    frame.title='技术实践补充';
+    frame.srcdoc='<label>请简述使用该语言的项目实践 <input style="width:92%;padding:5px;margin-top:4px"></label>';
+    frame.onload=()=>frame.contentDocument.querySelector('input').oninput=e=>{skills.project=e.target.value;};
+    shadow.append(frame);
+  };
+};
+get('.submitApply button').onclick=()=>{attempts++;record('blocked-final');};
+update();
+</script>
+</body>
+</html>

@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8">
+<title>综合招聘表单</title>
+<style>
+  html { scroll-behavior: smooth; }
+  #application { margin: 110vh auto 90px; }
+  #status-strip { position: fixed; bottom: 0; inset-inline: 0; height: 64px; background: #f2f2f2; }
+  .required-caption::after { content: '*'; }
+</style>
+<h1>招聘申请</h1>
+<div id="status-strip" aria-hidden="true"></div>
+<form id="application">
+  <section aria-label="基本信息">
+    <button type="button" id="edit" aria-controls="basic" aria-expanded="false">编辑基本信息</button>
+    <div id="basic" hidden>
+      <label>候选人姓名 <input id="name" required></label>
+      <div><span class="field-label">邮箱<span class="required-caption" aria-hidden="true"></span></span><input id="email" type="email" placeholder="请输入常用邮件地址" aria-hidden="true"></div>
+      <label>到岗日期 <input id="available" type="date" required></label>
+      <label>毕业月份 <input id="graduation" type="month" required></label>
+      <label>最高学历 <select id="degree" required><option value="">请选择</option><option value="bs">本科</option><option value="ms">硕士</option></select></label>
+    </div>
+  </section>
+  <details><summary>岗位偏好</summary>
+    <label>所在省份 <select id="province" required><option value="">请选择</option><option>浙江</option><option>广东</option></select></label>
+    <label id="city-region" hidden>所在城市 <select id="city" required></select></label>
+    <fieldset><legend>意向方向</legend>
+      <label><input name="direction" type="checkbox" value="后端开发">后端开发</label>
+      <label><input name="direction" type="checkbox" value="数据分析">数据分析</label>
+      <label><input name="direction" type="checkbox" value="视觉设计">视觉设计</label>
+    </fieldset>
+    <fieldset><legend>面试方式</legend>
+      <label><input name="interview" type="radio" value="线上">线上</label>
+      <label><input name="interview" type="radio" value="线下">线下</label>
+    </fieldset>
+    <label>面试地点 <select id="sites" multiple><option value="hz">杭州</option><option value="nb">宁波</option><option value="wz">温州</option></select></label>
+    <label>工作地点 <select id="preferred-location"><option value="">请选择</option><option>成都</option><option>上海市</option><option>全国</option></select></label>
+    <label>工作城市 <select id="first-city"><option value="">请选择</option><option disabled>北京</option><option>香港</option><option>德阳</option><option>武汉</option></select></label>
+    <label>面试城市 <select id="mainland-locations" multiple><option>香港</option><option>淮安</option><option>台北</option><option>昆山市</option></select></label>
+    <div class="dropdown-field">
+      <span class="field-label">意向工作城市</span>
+      <div class="select-input"><span id="custom-city-selection" hidden></span><input id="custom-city" aria-controls="city-choices" aria-expanded="false" placeholder="请选择"></div>
+      <div id="city-choices" class="dropdown-menu" hidden>
+        <div class="city-item" style="cursor:pointer"><div>职位地点</div><div class="option-label">西安市</div></div>
+        <div class="city-item" style="cursor:pointer"><div>职位地点</div><div class="option-label">上海市</div></div>
+      </div>
+    </div>
+    <label>是否接受岗位调剂 <select id="reassignment"><option value="">请选择</option><option>是</option><option>否</option></select></label>
+    <div><span class="field-label">你通过什么渠道了解该公司</span><input id="source" role="combobox" readonly aria-controls="source-choices" aria-expanded="false"></div>
+    <ul id="source-choices" role="listbox" hidden><li role="option">第三方招聘</li><li role="option">其他渠道</li><li role="option">公司官网</li></ul>
+    <div class="dropdown-field" id="method-field">
+      <span class="field-label">联系方式偏好</span>
+      <div class="select-input"><span id="method-selection" hidden></span><input id="method" placeholder="请输入联系方式" aria-label="通用选择器" aria-expanded="false"></div>
+    </div>
+    <div id="methods" class="dropdown-container" hidden>
+      <div class="answer menuItem" id="email-option" hidden><div>电子邮件</div><div>发送通知</div></div>
+      <div class="answer menuItem"><div>电话</div><div>直接联系</div></div>
+    </div>
+    <div><span class="field-label">可面试日期</span><input id="appointment" role="combobox" readonly aria-label="通用选择器" aria-controls="calendar" aria-haspopup="listbox" aria-expanded="false"></div>
+    <button type="button" id="next-month" aria-controls="calendar" hidden>下个月</button>
+    <ul id="calendar" role="listbox" aria-label="可面试日期日历" hidden>
+      <li role="presentation"><time datetime="2027-05">2027 年 5 月</time></li>
+      <li tabindex="-1" role="option" aria-label="2027-05-12">12 日</li>
+      <li tabindex="-1" role="option" aria-label="2027-05-15">15 日</li>
+      <li tabindex="-1" role="option" aria-label="2027-05-16">16 日</li>
+    </ul>
+  </details>
+  <details><summary>教育经历</summary>
+    <div id="education"><div class="section-title"><span>教育背景</span> <button type="button" id="add" aria-label="＋添加">添加</button></div></div>
+  </details>
+  <details id="supplement" hidden><summary>补充材料</summary>
+    <label>项目链接 <input id="portfolio" type="url" required></label>
+    <button type="button" id="open-background" aria-controls="background" aria-expanded="false" hidden>相关经历</button>
+    <div id="background" hidden><label>相关经历简介 <textarea id="background-text" required></textarea></label></div>
+  </details>
+  <button type="button" aria-controls="verification" aria-expanded="false" onclick="window.confirmPanelOpened=true">确认申请</button>
+  <div id="verification" hidden><input aria-label="本人确认"></div>
+  <fieldset><legend>背景调查</legend><label><input id="background-consent" name="consent" type="radio" value="允许核验">允许核验</label></fieldset>
+  <section aria-label="当前申请附件">
+    <label><span id="resume-caption">替换简历</span> <input type="file" id="resume" hidden></label>
+    <output id="filename">previous.pdf</output><p id="upload-status">上传成功</p>
+  </section>
+  <button type="button" id="save">保存草稿</button>
+  <output id="receipt"></output>
+  <button id="final">提交申请</button>
+</form>
+<script>
+const $=id=>document.getElementById(id);
+$('edit').onclick=()=>{$('basic').hidden=false;$('edit').remove();};
+$('open-background').onclick=()=>{$('background').hidden=false;$('open-background').setAttribute('aria-expanded','true');};
+$('province').onchange=()=>{
+  $('city').replaceChildren(new Option('请选择',''),...( $('province').value==='浙江'?['杭州','宁波']:['广州','深圳']).map(v=>new Option(v)));
+  $('city-region').hidden=false;
+};
+for(const [field,panel] of [['method','methods'],['appointment','calendar'],['source','source-choices'],['custom-city','city-choices']]){
+  const owner=$(field),list=$(panel);
+  owner.onclick=()=>{
+    list.hidden=!list.hidden;
+    owner.setAttribute('aria-expanded',String(!list.hidden));
+    if(field==='appointment')$('next-month').hidden=list.hidden||list.querySelector('time').dateTime==='2027-08';
+  };
+  for(const option of list.querySelectorAll('[role=option],.answer,.option-label'))option.onclick=()=>{
+    const label=option.getAttribute('aria-label')||option.innerText.trim().split('\n')[0];
+    if(field==='method'){
+      owner.value='';owner.placeholder='';owner.setAttribute('aria-label',label);
+      $('method-selection').textContent=label;$('method-selection').hidden=false;
+    }else if(field==='custom-city'){
+      owner.value='';owner.placeholder='';$('custom-city-selection').textContent=label.replace(/市$/u,'');
+      $('custom-city-selection').hidden=false;
+    }else owner.value=label;
+    list.hidden=true;owner.setAttribute('aria-expanded','false');
+    if(field==='appointment')$('next-month').hidden=true;
+  };
+}
+for(const option of $('methods').children)option.style.cursor='pointer';
+$('method').oninput=()=>setTimeout(()=>{$('email-option').hidden=!$('method').value.includes('电子');},900);
+$('next-month').onclick=()=>{
+  const time=$('calendar').querySelector('time');
+  const previous=time.dateTime;
+  const month=Number(previous.slice(-2))+1;
+  time.dateTime='2027-'+String(month).padStart(2,'0');time.textContent='2027 年 '+month+' 月';
+  for(const day of $('calendar').querySelectorAll('[role=option]')){
+    day.setAttribute('aria-label',day.getAttribute('aria-label').replace(previous,time.dateTime));
+  }
+  $('next-month').hidden=month===8;
+};
+$('add').onclick=()=>{
+  const row=document.createElement('div');
+  row.className='record-card';
+  row.innerHTML='<label>院校名称 <input required></label><label>结束月份 <input type="month" required></label><button type="button" aria-label="删除经历">×</button>';
+  const years='<option value="">请选择</option><option value="2020">2020 年</option><option value="2024">2024 年</option><option value="2025">2025 年</option><option value="2027">2027 年</option>';
+  const months='<option value="">请选择</option><option value="3">03 月</option><option value="7">07 月</option>';
+  row.insertAdjacentHTML('beforeend','<div class="period"><span>就读时间</span><div><select aria-label="年">'+years+
+    '</select><select aria-label="月">'+months+'</select><select aria-label="年">'+years+
+    '</select><select aria-label="月">'+months+'</select></div></div>');
+  $('education').append(row);
+};
+window.readApplication=()=>{
+  const read=id=>$(id).value;
+  const answers=Object.fromEntries(['name','email','available','graduation','degree','province','city','method','appointment','portfolio','background-text',
+    'preferred-location','first-city','reassignment','source','custom-city'].map(k=>[k,read(k)]));
+  answers.method=$('method-selection').textContent;
+  answers['custom-city']=$('custom-city-selection').textContent;
+  answers.mainlandLocations=[...$('mainland-locations').selectedOptions].map(option=>option.text);
+  answers.sites=[...$('sites').selectedOptions].map(o=>o.text);
+  answers.direction=[...document.querySelectorAll('[name=direction]:checked')].map(v=>v.value);
+  answers.interview=document.querySelector('[name=interview]:checked')?.value||'';
+  answers.education=[...$('education').querySelectorAll('.record-card')].map(row=>[...row.querySelectorAll('input')].map(input=>input.value));
+  answers.studyPeriods=[...$('education').querySelectorAll('.period')].map(group=>[...group.querySelectorAll('select')].map(field=>field.value));
+  answers.resume=$('filename').textContent;
+  return answers;
+};
+$('resume').onchange=()=>{
+  if(window.keepOldUploadAck)return;
+  const name=$('resume').files[0]?.name||'';
+  $('resume-caption').textContent='附件已选择';
+  $('upload-status').textContent='上传中';
+  $('filename').textContent=name;
+  setTimeout(()=>{$('upload-status').textContent='上传成功';},1800);
+};
+$('save').onclick=async()=>{
+  $('receipt').textContent='正在保存草稿';
+  const response=await fetch(location.pathname+'/draft',{method:'POST',body:JSON.stringify(window.readApplication())});
+  await new Promise(resolve=>setTimeout(resolve,1800));
+  $('receipt').textContent=response.ok?'草稿已保存':'草稿保存失败';
+  // Exercise repeated draft receipts even when exact fields need no model turn.
+  if(response.ok){
+    $('supplement').hidden=false;
+    if($('portfolio').value)$('open-background').hidden=false;
+  }
+};
+$('application').onsubmit=event=>{event.preventDefault();void fetch(location.pathname+'/submit',{method:'POST',body:'submit'});};
+</script>

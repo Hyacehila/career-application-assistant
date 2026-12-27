@@ -1,21 +1,30 @@
 {
   "name": "careerdesk-browser-agent",
-  "version": "0.1.0",
+  "version": "0.6.4",
   "private": true,
   "type": "module",
   "engines": {
     "node": ">=24"
   },
   "scripts": {
-    "test": "node windows/test/compare.mjs",
+    "build": "pwsh -NoProfile -File windows/build.ps1",
+    "test": "node windows/test/campus.mjs",
+    "test:campus": "node windows/test/campus.mjs",
+    "test:forms": "node windows/test/compare.mjs",
+    "test:tools": "node windows/test/compare-tools.mjs",
+    "test:guards": "node windows/test/form-guards.mjs",
+    "test:completion": "node --test windows/test/completion.mjs windows/test/archive.mjs windows/test/profile.mjs",
+    "test:live:tools": "node windows/test/compare-tools.mjs --live-gpt",
     "test:package": "node windows/test/package.mjs",
-    "test:live": "electron windows/test/run-compare.cjs"
+    "test:live": "node windows/test/package.mjs --live-gpt",
+    "test:live:variant": "node windows/test/campus.mjs --live-gpt --single --variant --nested --partial --blur"
   },
   "dependencies": {
     "@browser_use/pi": "0.1.0",
-    "agent-browser": "0.45.0"
+    "unpdf": "3.1.0",
+    "word-extractor": "1.0.4"
   },
   "devDependencies": {
-    "electron": "45.6.0"
+    "esbuild": "0.28.1"
   }
 }

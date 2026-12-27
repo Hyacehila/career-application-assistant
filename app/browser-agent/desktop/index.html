@@ -2,22 +2,248 @@
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>CareerDesk · 求职工作台</title><link rel="stylesheet" href="style.css"></head>
-<body><aside><div class="brand"><img src="logo.png" alt=""><strong>CareerDesk</strong></div>
-<nav aria-label="工作区"><button id="navApply" aria-current="page"><span aria-hidden="true">↗</span>申请工作台</button><button id="navProfile"><span aria-hidden="true">▤</span>我的资料</button><button id="navModel"><span aria-hidden="true">⚙</span>模型服务</button></nav>
-<div class="local"><i></i>本机工作区</div></aside>
-<main><header><h1 id="title">申请工作台</h1><div id="profileSlot"></div></header>
-<section id="apply"><section id="monitor" hidden aria-label="标签页监看"><div class="monitorHead"><h2>标签页监看 <small id="monitorCount"></small></h2><button id="newTask">＋ 新增申请</button></div><div id="taskList"></div></section><div class="launch"><div class="paper" aria-hidden="true"><div></div><i></i></div>
-<h2 id="taskTitle">填写一份新申请</h2><p id="taskHelp">粘贴岗位或申请表链接，在系统 Chrome 中填写草稿。</p>
-<div id="applySlot"><div class="slot"><label for="slot">使用资料</label><select id="slot"><option value="0">AI / Agent</option><option value="1">央企科技 / 金融科技</option></select></div></div>
-<div class="slot engine"><label for="engine">浏览器引擎</label><select id="engine"><option value="browser-use">Browser Use</option><option value="agent-browser">Vercel agent-browser</option></select></div><label class="fieldLabel" for="url">招聘链接</label><input id="url" type="url" placeholder="https://" spellcheck="false" autocomplete="off">
-<button id="open" class="primary">打开 Chrome 并填写 <b aria-hidden="true">↗</b></button><button id="focus" class="primary" hidden>切换到 Chrome <b aria-hidden="true">↗</b></button></div>
-<div class="row"><section class="card"><h2>本次资料</h2><div class="profileName" id="profileName"></div><p id="coverage"></p><button class="textBtn" id="manage">管理资料 →</button></section>
-<section class="card status" aria-live="polite"><h2>填写进度</h2><div class="statusLine"><i></i><strong id="stage">尚未开始</strong></div><p id="detail">启动后可在这里查看填写进度。</p><p id="receipt" hidden></p><div class="actions"><button id="retry" hidden>继续填写当前页</button><button id="end" hidden>结束会话</button></div></section></div></section>
-<section id="profile" hidden><div class="profileHeader"><div><h2>资料字段</h2><p>可手动编辑，或从一份 Markdown 资料导入。</p></div><button id="import">导入资料</button></div>
-<div class="grid" id="fields"></div><div class="actions"><button id="add">添加字段</button><button id="attach">选择简历附件</button><button id="save" class="primary">保存资料</button></div></section>
-<section id="models" hidden class="card"><h2>模型连接</h2><p>所配置的服务接收字段键、网页控件标签和操作状态。候选人资料值和附件路径保留在本机。</p><div class="modelFields">
-<label>服务<select id="provider"><option value="gpt">GPT</option><option value="deepseek">DeepSeek</option><option value="custom">自定义</option></select></label>
-<label>请求格式<select id="format"><option value="openai">OpenAI Chat Completions</option><option value="anthropic">Anthropic Messages</option></select></label>
-<label>请求端点（完整 URL）<input id="endpoint" type="url" spellcheck="false"></label><label>模型名称<input id="modelName" spellcheck="false"></label>
-<label>API 密钥<input id="modelKey" type="password" autocomplete="new-password"></label></div><div class="actions"><button id="testModel">测试连接</button><button id="saveModel" class="primary">保存并使用</button></div></section>
-<output id="message" role="status"></output></main><script src="renderer.js"></script></body></html>
+<body>
+<aside>
+  <div class="brand"><img src="logo.png" alt=""><strong>CareerDesk</strong></div>
+  <nav aria-label="工作区">
+    <button id="navApply" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 9h18M9 9v11"/></svg><span>申请工作台</span></button>
+    <button id="navArchive"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="4" width="19" height="4.5" rx="1.5"/><path d="M4 9v9.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V9M10 13h4"/></svg><span>投递归档</span></button>
+    <button id="navProfile"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9zM14 3v6h6M8 17c.5-3.5 6.5-3.5 7 0"/><circle cx="11.5" cy="10.5" r="2.2"/></svg><span>我的资料</span></button>
+    <button id="navModel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h6m4 0h8M3 12h12m4 0h2M3 18h3m4 0h11"/><circle cx="11" cy="6" r="2"/><circle cx="17" cy="12" r="2"/><circle cx="8" cy="18" r="2"/></svg><span>模型服务</span></button>
+    <button id="navBrowser"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.6 3 .5-1h3.8l.5 2.3 2.6 1.5 2.2-.7 1.9 3.3-1.7 1.7v3.8l1.7 1.7-1.9 3.3-2.2-.7-2.6 1.5-.5 2.3h-3.8l-.5-2.3L7 18.2l-2.2.7-1.9-3.3 1.7-1.7v-3.8L2.9 8.4l1.9-3.3 2.2.7 2.6-1.5Z"/><circle cx="12" cy="12" r="3.4"/></svg><span>设置</span></button>
+  </nav>
+  <div class="local"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></svg><span>简历资料本地存储</span></div>
+</aside>
+<main>
+<header><h1 id="title">申请工作台</h1>
+  <button id="backToList" class="textBtn" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg>返回申请列表</button>
+  <button id="newTask" class="primary" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg>新增申请</button>
+  <button id="addArchive" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg>补录投递</button>
+</header>
+<output id="message" role="status"></output>
+<section id="apply">
+  <section id="monitor" hidden aria-label="申请列表">
+    <div class="listHeader">
+      <div class="monitorHead">
+        <div id="taskFilters" role="group" aria-label="按申请状态筛选">
+          <button type="button" data-filter="all" aria-pressed="true">全部申请 <span id="monitorCount"></span></button>
+          <button type="button" data-filter="attention" aria-pressed="false">需处理</button>
+          <button type="button" data-filter="working" aria-pressed="false">填写中</button>
+          <button type="button" data-filter="ready" aria-pressed="false">待复核</button>
+        </div>
+        <label class="taskSearch">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+          <input type="search" id="taskQuery" aria-label="搜索岗位或公司" placeholder="搜索岗位或公司" autocomplete="off">
+        </label>
+      </div>
+      <div class="taskColumns" aria-hidden="true"><span>岗位与公司</span><span>当前状态</span><span>本页必填</span><span>操作</span></div>
+    </div>
+    <ul id="taskList" aria-label="申请列表"></ul>
+    <div id="noTasksFound" hidden>
+      <p role="status">没有符合条件的申请</p>
+      <button type="button" id="clearFilters" class="textBtn">清除筛选</button>
+    </div>
+    <template id="taskTemplate">
+      <li class="taskEntry">
+        <button class="taskRow" type="button" aria-controls="runPanel">
+          <span class="taskIdentity"><strong></strong><small></small></span>
+          <span class="taskSummary"><span class="taskState"></span><span class="taskHint"></span></span>
+          <span class="taskProgress"><span class="taskRatio"></span><progress max="1" aria-label="本页已填必填项"></progress></span>
+          <span class="viewTask">查看详情<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></span>
+        </button>
+        <button type="button" class="taskDelete" title="删除申请" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></svg></button>
+      </li>
+    </template>
+  </section>
+  <section id="newApplication">
+    <div class="launch">
+      <div class="launchIllustration" aria-hidden="true">
+        <svg viewBox="0 0 188 144" fill="none">
+          <path d="M135 20c20 7 44 29 40 53-4 27-25 58-63 62-39 5-84-3-93-31C12 81 35 51 53 34c27-24 52-24 82-14Z" fill="#a4d8bd"/>
+          <g transform="rotate(13 105 66)"><rect x="72" y="14" width="80" height="108" rx="12" fill="#357960"/><rect x="79" y="21" width="66" height="94" rx="7" fill="#76b59b"/></g>
+          <g transform="rotate(-8 85 70)"><rect x="42" y="20" width="84" height="108" rx="12" fill="#fcfffa"/><rect x="55" y="35" width="26" height="25" rx="7" fill="#c9ead9"/><circle cx="68" cy="44" r="4" fill="#408468"/><path d="M60 56a8 7 0 0 1 16 0" fill="#408468"/><path d="M90 42h23M90 52h14M56 75h55M56 87h44M56 100h28" stroke="#84b8a3" stroke-width="5" stroke-linecap="round"/></g>
+          <circle cx="137" cy="103" r="27" fill="#105744"/><path d="m126 103 8 8 14-17" stroke="#ecffd6" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M34 26v16m-8-8h16m114-19v10m-5-5h10" stroke="#267557" stroke-width="3" stroke-linecap="round"/>
+        </svg>
+      </div>
+      <h2>填写新申请</h2>
+      <p>粘贴招聘链接，在 Chrome 里自动填写。最终提交由你决定。</p>
+      <p id="browserHint" hidden>主 Chrome 模式已开启。请粘贴已打开的申请表完整地址，保留一个匹配的标签页。</p>
+      <label class="fieldLabel" for="url">职位链接</label>
+      <div class="urlInput">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 15l6-6M13 6l2-2a5 5 0 0 1 7 7l-3 3a5 5 0 0 1-7 0m-1 4-2 2a5 5 0 0 1-7-7l3-3a5 5 0 0 1 7 0"/></svg>
+        <input id="url" type="url" placeholder="粘贴职位详情页或申请表的 https:// 链接" spellcheck="false" autocomplete="off">
+      </div>
+      <div class="setupFields">
+        <div id="applySlot"><div class="slot"><label for="slot">使用资料</label><select id="slot"><option value="0">简历 A</option><option value="1">简历 B</option></select></div></div>
+        <button id="open" class="primary"><span>打开 Chrome 并填写</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></button>
+      </div>
+    </div>
+    <div class="setupLinks">
+      <button id="manage">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2Z"/></svg>
+        <span>我的资料</span><strong id="profileName">正在读取资料</strong><small id="coverage"></small>
+      </button>
+      <button id="quickModel">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 4 2.3 6.3L19 13l-6.7 2.5L10 22l-2.3-6.5L1 13l6.7-2.7ZM19 2v6m-3-3h6"/></svg>
+        <span>模型服务</span><strong id="activeModel">正在读取配置</strong><small id="modelHint"></small>
+      </button>
+    </div>
+    <p id="gettingStarted" hidden>首次使用，先连接模型。没有个人资料时，保存配置会自动检查浏览器填写功能。</p>
+  </section>
+  <section id="runPanel" aria-labelledby="taskTitle" hidden>
+    <div class="runHead">
+      <div><h2 id="taskTitle"></h2><p id="taskHelp"></p></div>
+      <div class="actions taskTools">
+        <button id="end" class="textBtn" hidden>结束会话</button>
+        <button id="archiveTask" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="4" rx="1"/><path d="M5 8v12h14V8M10 13h4"/></svg>归档</button>
+      </div>
+    </div>
+    <div id="liveStatus">
+      <div class="statusLine">
+        <div role="status"><i aria-hidden="true"></i><h3 id="stage">尚未开始</h3></div>
+        <div id="stats" hidden><span>本页必填</span><strong id="requiredStat"></strong></div>
+      </div>
+      <progress id="completion" hidden aria-label="本页必填问题进度"></progress>
+      <div class="statusFooter">
+        <div class="statusNotes">
+          <p id="detail"></p>
+          <p id="receipt" hidden></p>
+        </div>
+        <div class="actions" id="taskActions">
+          <button id="confirmLogin" class="primary" hidden>我已登录，继续填写</button>
+          <button id="fixModel" hidden>检查模型设置</button>
+          <button id="startProfile" class="primary" hidden>添加个人资料</button>
+          <button id="retry" class="primary" hidden>继续填写当前页</button>
+          <button id="pause" hidden>暂停填写</button>
+          <button id="focus"><span>切换到 Chrome</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></button>
+        </div>
+      </div>
+    </div>
+    <div class="taskBody">
+      <div id="taskReview" hidden>
+        <section id="browserReview" aria-labelledby="reviewTitle" hidden>
+          <h3 id="reviewTitle">到 Chrome 处理</h3>
+          <ol id="issueList" class="issueList"></ol>
+          <button id="showIssues" class="textBtn" aria-controls="issueList" hidden></button>
+        </section>
+        <section id="localReview" aria-labelledby="supplementTitle" hidden>
+          <div class="sectionHead"><h3 id="supplementTitle">在这里补充</h3><button id="jumpSupplement" class="textBtn" hidden>定位到未填项</button></div>
+          <p id="checklist">仅用于这个标签页，不修改资料库。</p>
+          <div id="supplements" class="profileGrid" aria-label="本次申请需补充的资料" hidden></div>
+          <button id="applySupplements" class="primary" hidden>补充并继续填写</button>
+        </section>
+        <details id="optionalReview" open hidden>
+          <summary id="optionalTitle"></summary>
+          <ol id="optionalList" class="issueList"></ol>
+        </details>
+      </div>
+      <details id="activity" open hidden>
+        <summary><span>填写记录</span><small><span id="writesStat"></span><span id="checksStat"></span><span id="timeStat" title="本次申请耗时"></span></small></summary>
+        <ul id="diagnostics" hidden></ul>
+        <ol id="activityLog"></ol>
+      </details>
+    </div>
+  </section>
+</section>
+<section id="archive" hidden aria-label="投递归档">
+  <div class="archiveTools">
+    <div class="archiveSearch"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 5.5 5.5"/></svg><input id="archiveQuery" type="search" placeholder="搜索公司、岗位或地点" aria-label="搜索公司、岗位或地点" autocomplete="off"></div>
+    <select id="archiveFilter" aria-label="筛选投递阶段"><option value="">全部阶段</option></select>
+    <span id="archiveCount" role="status"></span>
+    <div class="switchView" role="group" aria-label="归档视图">
+      <button id="boardView" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h4v14H4zM11 4h3v9h-3zM17 4h3v12h-3z"/></svg>看板</button>
+      <button id="tableView" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M3 14h18M10 9v11"/></svg>表格</button>
+    </div>
+  </div>
+  <div id="archiveResults"></div>
+</section>
+<section id="profile" hidden>
+  <div class="profileToolbar"><div id="profileContext"></div><div class="profileActions"><button id="import">导入简历</button><button id="save" class="primary">保存资料</button></div><div id="profileStatus" role="status"></div></div>
+  <div class="nextStep" id="profileNext" hidden><span>资料已保存到本机</span><button class="textBtn" id="afterProfile">返回工作台</button></div>
+  <p id="profileScope" hidden>这里编辑本机资料库。运行中的申请保留启动时的版本，可在对应标签页补充缺项。</p>
+  <div id="profileLayout"><nav id="profileCategories" aria-label="资料分类"></nav><div id="fields"></div></div>
+</section>
+<section id="browserSettings" hidden>
+ <section class="card">
+  <h2>浏览器连接</h2>
+  <label class="preference"><span>接管已打开的 Chrome<small id="browserModeInfo" aria-live="polite"></small></span><input id="useExistingChrome" type="checkbox" role="switch" autocomplete="off" aria-describedby="browserModeInfo"></label>
+  <details id="browserGuide"><summary>如何连接和释放主 Chrome</summary>
+  <ol>
+    <li>在本机 Chrome 144 或更高版本中打开 <code>chrome://inspect/#remote-debugging</code>，启用远程调试。</li>
+    <li>打开申请表并登录，将完整地址粘贴到工作台。只保留一个与地址一致的标签页。</li>
+    <li>开始填写后，在 Chrome 中核对连接请求。远程调试授权覆盖浏览器，工作台仅操作匹配的申请页。</li>
+  </ol>
+  <p>请勿同时编辑同一页。要交给其他工具时，点击“暂停并释放”，等到显示“已释放”。检测到冲突或页面跳转时也会停止。关闭此选项会暂停所有主 Chrome 任务。</p>
+  </details>
+ </section>
+ <section class="card" id="preferences">
+  <div class="sectionHead"><h2>界面偏好</h2><button class="textBtn" id="resetPreferences">恢复默认偏好</button></div>
+  <label class="preference"><span>需要处理的申请置顶<small>关闭后按申请创建顺序排列。</small></span><input id="pinTasks" type="checkbox" role="switch" checked></label>
+  <label class="preference"><span>待处理字段<small>申请详情中默认展开的字段数。</small></span><select id="issueLimit"><option value="3">前 3 项</option><option value="5">前 5 项</option><option value="all" selected>全部展开</option></select></label>
+  <label class="preference"><span>填写记录</span><select id="logMode"><option value="live">仅填写时展开</option><option value="open" selected>始终展开</option><option value="closed">默认收起</option></select></label>
+  <label class="preference"><span>打开投递归档时</span><select id="defaultArchive"><option value="board">显示看板</option><option value="table">显示表格</option></select></label>
+  <label class="preference"><span>减少动态效果<small>关闭界面切换和按钮动画。</small></span><input id="reduceMotion" type="checkbox" role="switch"></label>
+ </section>
+ <div class="actions"><span id="preferenceNote" role="status"></span><button id="afterBrowser">返回工作台</button></div>
+</section>
+<section id="models" hidden class="card">
+  <div class="modelHeading">
+    <h2>连接模型</h2>
+    <button id="resetModel" class="textBtn" hidden title="恢复当前服务的模型名称、请求格式和端点">恢复服务预设</button>
+  </div>
+  <p>选择服务后自动填入配置，也可以使用自定义端点。密钥仅在本机加密保存。</p>
+  <div class="modelFields">
+    <label>模型服务<select id="provider"></select></label>
+    <label>模型名称<input id="modelName" placeholder="服务商提供的模型 ID" spellcheck="false" autocomplete="off"></label>
+    <label>请求格式<select id="format">
+      <option value="openai">OpenAI Chat Completions</option>
+      <option value="openai-basic">OpenAI 兼容（基础参数）</option>
+      <option value="anthropic">Anthropic Messages</option>
+    </select></label>
+    <label class="modelWide">请求端点（完整 URL）<input id="endpoint" type="url" placeholder="https://example.com/v1/chat/completions" spellcheck="false" autocomplete="off"></label>
+    <label class="modelWide">API 密钥<input id="modelKey" type="password" autocomplete="new-password" aria-describedby="keyHint">
+      <small id="keyHint" aria-live="polite"></small></label>
+  </div>
+  <p id="setupNote" hidden>尚未录入个人资料。保存时会先验证 API 连接，再用 Chrome、虚构资料和模拟网页检查填写效果。不会发送求职申请。</p>
+  <div class="actions"><button id="testModel">测试连接</button><button id="saveModel" class="primary">保存并使用</button></div>
+  <p class="feeHint">测试连接和自动检查会调用所选模型，可能产生费用。</p>
+  <div class="nextStep" id="modelNext" hidden><span>已保存模型设置</span><button class="textBtn" id="afterModel">返回工作台</button></div>
+</section>
+</main>
+<dialog id="resumeDialog" aria-labelledby="resumeTitle" aria-describedby="resumeNotice">
+ <div class="resumeHeader">
+  <h2 id="resumeTitle">导入简历</h2>
+  <p id="resumeNotice"></p>
+ </div>
+ <div id="resumePicker">
+  <label for="resumeFile">简历文件</label>
+  <input id="resumeFile" type="file" accept=".md,.markdown,.doc,.docx,.pdf" aria-describedby="resumeTypes">
+  <small id="resumeTypes">Markdown、Word（.doc、.docx）或 PDF，最大 16 MB</small>
+  <div id="resumeDestination">
+    <span>识别模型</span><strong id="resumeModel"></strong>
+    <span>请求端点</span><span id="resumeEndpoint"></span>
+  </div>
+ </div>
+ <div id="resumeReview" hidden></div>
+ <div class="resumeFooter">
+   <div id="resumeStatus" role="status"></div>
+   <div class="actions"><button id="resumeCancel">取消</button><button class="primary" id="resumeAction">开始识别</button></div>
+ </div>
+</dialog>
+<dialog id="entryDialog" aria-labelledby="entryTitle" aria-describedby="entryHelp">
+ <form id="entryForm" autocomplete="off">
+  <h2 id="entryTitle"></h2><p id="entryHelp"></p>
+  <fieldset id="entryFields" class="profileGrid">
+    <label>公司<input id="entryCompany" required maxlength="100"></label>
+    <label>岗位<input id="entryPosition" required maxlength="150"></label>
+    <label>投递日期<input id="entryDate" type="date" required></label>
+    <label>地点（选填）<input id="entryLocation" maxlength="80"></label>
+    <label id="stageLabel">投递阶段<select id="entryStage"></select></label>
+  </fieldset>
+  <label id="confirmApplied"><input type="checkbox" id="alreadyApplied" required>我已在招聘网站完成投递</label>
+  <p id="entryError" role="alert"></p>
+  <div class="actions"><button type="button" class="textBtn danger" id="deleteArchive">删除记录</button><button type="button" id="entryCancel">取消</button><button id="entryConfirm" type="submit" class="primary">确认归档</button></div>
+ </form>
+</dialog>
+<script src="bridge.js"></script><script src="profile-editor.js"></script><script src="settings.js"></script><script src="archive.js"></script><script src="renderer.js"></script></body></html>

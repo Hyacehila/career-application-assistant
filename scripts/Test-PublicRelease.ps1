@@ -15,7 +15,6 @@ $documentationFiles = @(
     'README.zh-CN.md',
     'CONTRIBUTING.md',
     'SECURITY.md',
-    'ROADMAP.md',
     'CHANGELOG.md',
     'THIRD_PARTY_NOTICES.md',
     'app/README.md',
@@ -25,8 +24,6 @@ $documentationFiles = @(
     'docs/getting-started.zh-CN.md',
     'docs/application-workflow.md',
     'docs/application-workflow.zh-CN.md',
-    'docs/mail-ingestion.md',
-    'docs/mail-ingestion.zh-CN.md',
     'docs/mokahr-form-automation.md',
     'docs/security-and-privacy.md',
     'docs/security-and-privacy.zh-CN.md',
@@ -37,7 +34,6 @@ $documentationFiles = @(
 $communityFiles = @(
     'CONTRIBUTING.md',
     'SECURITY.md',
-    'ROADMAP.md',
     'CHANGELOG.md'
 )
 
@@ -48,7 +44,9 @@ $githubFiles = @(
     '.github/workflows/ci.yml'
 )
 
-$publicScreenshotFiles = @(
+# These exact assets were published in earlier commits. Only the history
+# scan recognizes them. The working tree and index reject all screenshots.
+$historicalScreenshots = @(
     'docs/assets/screenshots/career-application-assistant-hero.png',
     'docs/assets/screenshots/demo-board.png',
     'docs/assets/screenshots/demo-assessment-detail.png'
@@ -72,7 +70,6 @@ $allowedExactFiles = @(
     $communityFiles
     $documentationFiles | Where-Object { $_ -like 'docs/*' }
     $githubFiles
-    $publicScreenshotFiles
 ) | Select-Object -Unique
 
 $requiredFiles = @(
@@ -80,37 +77,19 @@ $requiredFiles = @(
     $communityFiles
     $documentationFiles | Where-Object { $_ -like 'docs/*' }
     $githubFiles
-    $publicScreenshotFiles
     'app/README.md',
-    'app/server.py',
-    'app/demo_server.py',
-    'app/backend/demo.py',
-    'app/backend/routers/demo.py',
-    'app/frontend/index.html',
-    'app/frontend/package.json',
-    'app/frontend/pnpm-lock.yaml',
-    'app/frontend/e2e/agent-fill.spec.ts',
-    'app/frontend/e2e/demo.playwright.config.ts',
-    'app/frontend/e2e/demo.spec.ts',
-    'app/frontend/e2e/playwright.config.ts',
-    'app/frontend/tsconfig.json',
-    'app/frontend/vite.config.ts',
-    'app/frontend/src/main.tsx',
-    'app/frontend/src/App.tsx',
-    'app/frontend/src/hooks/useServiceHealth.ts',
-    'app/frontend/src/productIdentity.test.ts',
-    'app/tests/e2e/mock_recruitment.html',
-    'app/tests/e2e/mock_server.py',
-    'app/tests/test_demo.py',
+    'app/browser-agent/README.md',
+    'app/browser-agent/package.json',
+    'app/browser-agent/pnpm-lock.yaml',
+    'app/browser-agent/desktop/index.html',
+    'app/browser-agent/windows/build.ps1',
+    'app/browser-agent/windows/CareerDesk.cs',
+    'app/browser-agent/windows/check-package.mjs',
+    'app/browser-agent/windows/test/campus.mjs',
+    'app/browser-agent/windows/test/archive.mjs',
     'app/tests/test_public_documentation.py',
     'app/tests/test_public_scripts.py',
-    'app/tests/test_startup.py',
     'scripts/Initialize-PrivateOverlay.ps1',
-    'scripts/Invoke-BoardAgent.ps1',
-    'scripts/Start-BoardService.ps1',
-    'scripts/Start-Demo.ps1',
-    'scripts/Test-AgentBrowserE2E.ps1',
-    'scripts/Test-Environment.ps1',
     'scripts/Test-PrivateWorkspace.ps1',
     'scripts/Test-PublicRelease.ps1'
 ) | Select-Object -Unique
@@ -145,11 +124,45 @@ function Test-ForbiddenPath {
     param([Parameter(Mandatory = $true)][string] $Path)
 
     $normalized = $Path.Replace('\', '/')
-    if ($normalized -cin $publicScreenshotFiles) {
-        return $false
+    $name = ($normalized -split '/')[-1]
+    if (($name -match '^\.env(?:\.|$)' -and $name -cne '.env.example') -or
+        $name -match '\.(?:pem|key|p12|pfx)$|^models\.bin$') {
+        return $true
     }
     foreach ($pattern in $forbiddenPathPatterns) {
         if ($normalized -match $pattern) {
+            return $true
+        }
+    }
+    return $false
+}
+
+function Test-KeyLiteral {
+    param(
+        [AllowEmptyString()][string] $Text,
+        [string] $Path = ''
+    )
+
+    # Strong provider prefixes take precedence over example/placeholder names.
+    if ($Text -match '(?<![A-Za-z0-9])(?:sk-[A-Za-z0-9_-]{20,}|gh[pousr]_[A-Za-z0-9_]{20,}|github_pat_[A-Za-z0-9_]{30,}|xox[baprs]-[A-Za-z0-9-]{20,})' -or
+        $Text -cmatch '(?<![A-Za-z0-9])(?:(?:AKIA|ASIA)[A-Z0-9]{16}|AIza[A-Za-z0-9_-]{35})(?![A-Za-z0-9])') {
+        return $true
+    }
+    $configuration = $Path -match '(?:^|/)\.env\.example$|\.(?:ini|conf|config|properties|toml|ya?ml)$'
+    $patterns = @(
+        '(?i)\bBearer[ \t]+(?<value>[A-Za-z0-9._~+/=-]+)',
+        '(?im)(?<![\w-])(?:[a-z0-9]+[-_])*api[-_.]?key["'']?[ \t]*[:=][ \t]*(?:(?<quote>["''\x60])(?<value>[^"''\x60\s]+)\k<quote>|(?<bare>[a-z0-9._~+/=:@-]+)(?=[ \t,;#}\r\n]|$))'
+    )
+    foreach ($pattern in $patterns) {
+        foreach ($item in [regex]::Matches($Text, $pattern)) {
+            $value = $item.Groups['value'].Value
+            if ($item.Groups['bare'].Success) {
+                $value = $item.Groups['bare'].Value
+                # Unquoted language identifiers are expressions, not literals.
+                if (-not $configuration -and $value -match '^[a-z_]\w*(?:\.[a-z_]\w*)*$') { continue }
+            }
+            if ($value -match '^(?:<[^<>]+>|(?:your|replace|insert|example|sample|synthetic|dummy|fake|test|mock|placeholder|redacted)(?:[-_.](?:api|access|secret|token|key|value|here|only|test|fixture|example|[0-9]+))*|change[-_]?me|token|api[_-]?key|none|null|undefined|x+|\*+)$' -or
+                $value -match '^(?:process\.env\.|os\.environ|\$|%[A-Z0-9_]+%$|\{\{)') { continue }
             return $true
         }
     }
@@ -186,88 +199,6 @@ function Test-BytePrefix {
         }
     }
     return $true
-}
-
-function Read-PngUInt32BigEndian {
-    param(
-        [Parameter(Mandatory = $true)][byte[]] $Bytes,
-        [Parameter(Mandatory = $true)][int] $Offset
-    )
-
-    if ($Offset -lt 0 -or $Bytes.Length -lt ($Offset + 4)) {
-        throw 'PNG integer is outside the byte buffer.'
-    }
-    $value = ([uint64] $Bytes[$Offset] * 16777216) +
-        ([uint64] $Bytes[$Offset + 1] * 65536) +
-        ([uint64] $Bytes[$Offset + 2] * 256) +
-        [uint64] $Bytes[$Offset + 3]
-    return [uint32] $value
-}
-
-function Test-PublicScreenshotSafe {
-    param([AllowNull()][byte[]] $Bytes)
-
-    $pngSignature = [byte[]](0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a)
-    if ($null -eq $Bytes -or $Bytes.Length -lt 1024 -or $Bytes.Length -gt (5 * 1024 * 1024)) {
-        return $false
-    }
-    if (-not (Test-BytePrefix -Bytes $Bytes -Prefix $pngSignature)) {
-        return $false
-    }
-
-    $offset = 8
-    $chunkIndex = 0
-    $seenHeader = $false
-    $seenImageData = $false
-    $forbiddenMetadataChunks = @('tEXt', 'zTXt', 'iTXt', 'eXIf')
-
-    while ($offset -lt $Bytes.Length) {
-        if (($Bytes.Length - $offset) -lt 12) {
-            return $false
-        }
-
-        $chunkLength = [uint64](Read-PngUInt32BigEndian -Bytes $Bytes -Offset $offset)
-        $chunkType = [Text.Encoding]::ASCII.GetString($Bytes, $offset + 4, 4)
-        if ($chunkType -cnotmatch '^[A-Za-z]{4}$') {
-            return $false
-        }
-
-        $nextOffset = [uint64] $offset + 12 + $chunkLength
-        if ($nextOffset -gt [uint64] $Bytes.Length) {
-            return $false
-        }
-        if ($forbiddenMetadataChunks -ccontains $chunkType) {
-            return $false
-        }
-
-        if ($chunkIndex -eq 0 -and $chunkType -cne 'IHDR') {
-            return $false
-        }
-        if ($chunkType -ceq 'IHDR') {
-            if ($seenHeader -or $chunkLength -ne 13) {
-                return $false
-            }
-            $width = Read-PngUInt32BigEndian -Bytes $Bytes -Offset ($offset + 8)
-            $height = Read-PngUInt32BigEndian -Bytes $Bytes -Offset ($offset + 12)
-            if ($width -lt 640 -or $width -gt 3840 -or $height -lt 360 -or $height -gt 2160) {
-                return $false
-            }
-            $seenHeader = $true
-        } elseif ($chunkType -ceq 'IDAT') {
-            if (-not $seenHeader -or $chunkLength -eq 0) {
-                return $false
-            }
-            $seenImageData = $true
-        } elseif ($chunkType -ceq 'IEND') {
-            return $seenHeader -and $seenImageData -and $chunkLength -eq 0 -and
-                $nextOffset -eq [uint64] $Bytes.Length
-        }
-
-        $offset = [int] $nextOffset
-        $chunkIndex += 1
-    }
-
-    return $false
 }
 
 function Test-MediaSignature {
@@ -338,44 +269,11 @@ function Test-MediaSignature {
 }
 
 function Test-DocumentationTextSafe {
-    param(
-        [AllowNull()][string] $Text,
-        [Parameter(Mandatory = $true)][string] $DocumentPath
-    )
+    param([AllowNull()][string] $Text)
 
     if ($null -eq $Text) {
         return $false
     }
-
-    $normalizedDocumentPath = $DocumentPath.Replace('\', '/')
-    $readmeScreenshotTargets = @(
-        'docs/assets/screenshots/career-application-assistant-hero.png',
-        'docs/assets/screenshots/demo-board.png',
-        'docs/assets/screenshots/demo-assessment-detail.png'
-    )
-    $markdownImagePattern = [regex]::new('!\[[^\]\r\n]*\]\s*\(([^)\r\n]+)\)')
-    $imageMatches = @($markdownImagePattern.Matches($Text))
-    $isScreenshotReadme = $normalizedDocumentPath -cin @('README.md', 'README.zh-CN.md')
-    $sanitizedText = $Text
-
-    if ($isScreenshotReadme) {
-        if ($imageMatches.Count -ne $readmeScreenshotTargets.Count) {
-            return $false
-        }
-        $imageTargets = @($imageMatches | ForEach-Object { $_.Groups[1].Value.Trim() })
-        foreach ($target in $readmeScreenshotTargets) {
-            if (@($imageTargets | Where-Object { $_ -ceq $target }).Count -ne 1) {
-                return $false
-            }
-        }
-        if (@($imageTargets | Where-Object { $_ -cnotin $readmeScreenshotTargets }).Count -ne 0) {
-            return $false
-        }
-        $sanitizedText = $markdownImagePattern.Replace($Text, '')
-    } elseif ($imageMatches.Count -ne 0) {
-        return $false
-    }
-
     $forbiddenDocumentPatterns = @(
         '(?im)!\[[^\]]*\]\s*(?:\([^)]*\)|\[[^\]]*\])',
         '(?i)<\s*img\b',
@@ -387,79 +285,45 @@ function Test-DocumentationTextSafe {
         '(?i)https?://[^\s<>\)]+\.(?:png|jpe?g|gif|webp|svg|mp3|mp4|m4a|m4v|mov|avi|webm|wav|ogg|oga|opus|flac|aac|wma|wmv|mkv|mpeg|mpg|flv|aif|aiff|mid|midi)(?:[?#][^\s<>\)]*)?'
     )
     foreach ($pattern in $forbiddenDocumentPatterns) {
-        if ($sanitizedText -match $pattern) {
+        if ($Text -match $pattern) {
             return $false
         }
     }
     return $true
 }
 
-function New-PolicyPngFixture {
-    param([AllowEmptyString()][string] $MetadataChunk = '')
-
-    $signature = [byte[]](0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a)
-    $headerData = [byte[]](
-        0x00, 0x00, 0x05, 0x00, # 1280 pixels
-        0x00, 0x00, 0x02, 0xd0, # 720 pixels
-        0x08, 0x06, 0x00, 0x00, 0x00
-    )
-    $headerChunk = [byte[]](
-        ([byte[]](0x00, 0x00, 0x00, 0x0d)) +
-        [Text.Encoding]::ASCII.GetBytes('IHDR') +
-        $headerData +
-        ([byte[]](0x00, 0x00, 0x00, 0x00))
-    )
-    $metadataBytes = [byte[]]@()
-    if (-not [string]::IsNullOrEmpty($MetadataChunk)) {
-        $metadataBytes = [byte[]](
-            ([byte[]](0x00, 0x00, 0x00, 0x00)) +
-            [Text.Encoding]::ASCII.GetBytes($MetadataChunk) +
-            ([byte[]](0x00, 0x00, 0x00, 0x00))
-        )
-    }
-    $imageData = [byte[]]::new(1024)
-    $imageChunk = [byte[]](
-        ([byte[]](0x00, 0x00, 0x04, 0x00)) +
-        [Text.Encoding]::ASCII.GetBytes('IDAT') +
-        $imageData +
-        ([byte[]](0x00, 0x00, 0x00, 0x00))
-    )
-    $endChunk = [byte[]](
-        ([byte[]](0x00, 0x00, 0x00, 0x00)) +
-        [Text.Encoding]::ASCII.GetBytes('IEND') +
-        ([byte[]](0x00, 0x00, 0x00, 0x00))
-    )
-    return ,([byte[]]($signature + $headerChunk + $metadataBytes + $imageChunk + $endChunk))
-}
-
 function Invoke-PolicySelfTest {
     $requiredPolicyPaths = @(
-        'app/demo_server.py',
-        'app/backend/demo.py',
-        'app/backend/routers/demo.py',
-        'scripts/Start-Demo.ps1',
-        'scripts/Test-Environment.ps1',
-        'app/frontend/e2e/demo.playwright.config.ts',
-        'app/frontend/e2e/demo.spec.ts',
-        'app/tests/test_demo.py',
+        'app/browser-agent/windows/build.ps1',
+        'app/browser-agent/windows/check-package.mjs',
+        'app/browser-agent/windows/test/campus.mjs',
+        'app/browser-agent/windows/test/archive.mjs',
         'app/tests/test_public_documentation.py',
         'app/tests/test_public_scripts.py',
-        'app/tests/test_startup.py'
+        'scripts/Initialize-PrivateOverlay.ps1'
     ) + $communityFiles + ($documentationFiles | Where-Object { $_ -like 'docs/*' }) + $githubFiles
 
     $allowedSamples = @(
         'README.md',
+        'app/config/.env.example',
         'job_search_preferences.example.md',
-        'docs/assets/screenshots/career-application-assistant-hero.png',
-        'docs/assets/screenshots/demo-board.png',
-        'docs/assets/screenshots/demo-assessment-detail.png',
-        'app/backend/app.py',
-        'scripts/Start-Demo.ps1',
+        'app/browser-agent/windows/agent.mjs',
+        'scripts/Test-PrivateWorkspace.ps1',
         'docs/security-and-privacy.zh-CN.md',
         '.github/ISSUE_TEMPLATE/config.yml',
         '.github/workflows/ci.yml'
     )
     $rejectedSamples = @(
+        '.env.example',
+        'app/.env',
+        'app/config/.ENV.local',
+        'app/.env.production',
+        'app/.env.example.local',
+        'scripts\secrets\MODELS.BIN',
+        'scripts/client.PEM',
+        'app/server.key',
+        'scripts/client.p12',
+        'app/keys/client.pfx',
         'private/resume_materials.md',
         'resume_materials_net.md',
         '求职资料库_央企科技_金融科技版.md',
@@ -468,14 +332,10 @@ function Invoke-PolicySelfTest {
         'docs/unreviewed.md',
         '.github/workflows/extra.yml',
         '.github/PULL_REQUEST_TEMPLATE.md',
-        'app/demo.png',
-        'docs/assets/screenshots/career-application-assistant-hero-copy.png',
-        'docs/assets/screenshots/demo-board-copy.png',
-        'docs/assets/screenshots/demo-assessment.png',
-        'docs/assets/screenshots/demo-third.png',
-        'docs/assets/screenshots/archive/demo-board.png',
+        'app/preview.png',
+        'docs/assets/screenshots/unapproved.png',
         'scripts/walkthrough.mp4'
-    )
+    ) + $historicalScreenshots
 
     Write-CheckResult -Name 'policy-allowlist-positive' -Passed (
         @($allowedSamples | Where-Object { -not (Test-AllowedPublicPath -Path $_) }).Count -eq 0
@@ -483,18 +343,24 @@ function Invoke-PolicySelfTest {
     Write-CheckResult -Name 'policy-allowlist-negative' -Passed (
         @($rejectedSamples | Where-Object { Test-AllowedPublicPath -Path $_ }).Count -eq 0
     )
-    Write-CheckResult -Name 'policy-screenshot-paths-exact-positive' -Passed (
-        @($publicScreenshotFiles | Where-Object { -not (Test-AllowedPublicPath -Path $_) }).Count -eq 0
+    $sampleToken = 'Xf3' + 'kP8' + 'nZ9' + 'vS7' + 'jQ5' + 'mT4' + 'bY6' + 'wK2'
+    $unsafeLiterals = @(
+        ('sk-' + 'proj-' + $sampleToken),
+        ('OPENAI_API_KEY=' + $sampleToken),
+        ('"apiKey": "' + $sampleToken + '"'),
+        ('Authorization: Bearer ' + $sampleToken),
+        ('"x-api-key": "' + $sampleToken + '"')
     )
-    Write-CheckResult -Name 'policy-screenshot-paths-near-miss-negative' -Passed (
-        @(
-            'docs/assets/screenshots/career-application-assistant-hero-copy.png',
-            'docs/assets/screenshots/career-application-assistant-cover.png',
-            'docs/assets/screenshots/demo-board-copy.png',
-            'docs/assets/screenshots/demo-assessment.png',
-            'docs/assets/screenshots/demo-third.png',
-            'docs/assets/screenshots/archive/demo-board.png'
-        | Where-Object { Test-AllowedPublicPath -Path $_ }).Count -eq 0
+    $safeLiterals = @(
+        'API_KEY=', 'apiKey: process.env.OPENAI_API_KEY', 'API_KEY=YOUR_API_KEY',
+        'OPENAI_API_KEY=$env:OPENAI_API_KEY', 'Authorization: Bearer <token>',
+        'Authorization: Bearer synthetic-token', 'x-api-key: $env:MY_KEY', 'const apiKey = otherKey;'
+    )
+    Write-CheckResult -Name 'policy-key-literals-blocked' -Passed (
+        @($unsafeLiterals | Where-Object { -not (Test-KeyLiteral -Text $_ -Path 'app/.env.example') }).Count -eq 0
+    )
+    Write-CheckResult -Name 'policy-key-references-allowed' -Passed (
+        @($safeLiterals | Where-Object { Test-KeyLiteral -Text $_ }).Count -eq 0
     )
     Write-CheckResult -Name 'policy-required-paths' -Passed (
         @($requiredPolicyPaths | Where-Object { $_ -notin $requiredFiles }).Count -eq 0
@@ -518,17 +384,6 @@ function Invoke-PolicySelfTest {
         -not (Test-MediaSignature -Bytes ([Text.Encoding]::UTF8.GetBytes('# Plain text')))
     )
 
-    $validScreenshotFixture = New-PolicyPngFixture
-    Write-CheckResult -Name 'policy-public-screenshot-positive' -Passed (
-        Test-PublicScreenshotSafe -Bytes $validScreenshotFixture
-    )
-    $forbiddenPngMetadata = @('tEXt', 'zTXt', 'iTXt', 'eXIf')
-    Write-CheckResult -Name 'policy-public-screenshot-metadata-negative' -Passed (
-        @($forbiddenPngMetadata | Where-Object {
-            Test-PublicScreenshotSafe -Bytes (New-PolicyPngFixture -MetadataChunk $_)
-        }).Count -eq 0
-    )
-
     $unsafeDocuments = @(
         '![preview](preview.png)',
         '<img src="preview.example.test">',
@@ -538,32 +393,11 @@ function Invoke-PolicySelfTest {
         '<https://media.example.test/walkthrough.mp4>'
     )
     Write-CheckResult -Name 'policy-document-media-positive' -Passed (
-        Test-DocumentationTextSafe -Text '# Text-only documentation`n[Guide](docs/README.md)' -DocumentPath 'docs/development.md'
+        Test-DocumentationTextSafe -Text '# Text-only documentation`n[Guide](docs/README.md)'
     )
     Write-CheckResult -Name 'policy-document-media-negative' -Passed (
         @($unsafeDocuments | Where-Object {
-            Test-DocumentationTextSafe -Text $_ -DocumentPath 'docs/development.md'
-        }).Count -eq 0
-    )
-
-    $safeScreenshotReadme = @'
-# Demo
-
-![Hero](docs/assets/screenshots/career-application-assistant-hero.png)
-![Board](docs/assets/screenshots/demo-board.png)
-![Assessment](docs/assets/screenshots/demo-assessment-detail.png)
-'@
-    $unsafeScreenshotReadmes = @(
-        $safeScreenshotReadme.Replace('demo-board.png', 'demo-board-copy.png'),
-        ($safeScreenshotReadme + "`n![Third](docs/assets/screenshots/demo-third.png)"),
-        ($safeScreenshotReadme + "`n![Remote](https://media.example.test/demo-board.png)")
-    )
-    Write-CheckResult -Name 'policy-document-screenshot-exact-positive' -Passed (
-        Test-DocumentationTextSafe -Text $safeScreenshotReadme -DocumentPath 'README.md'
-    )
-    Write-CheckResult -Name 'policy-document-screenshot-near-miss-negative' -Passed (
-        @($unsafeScreenshotReadmes | Where-Object {
-            Test-DocumentationTextSafe -Text $_ -DocumentPath 'README.md'
+            Test-DocumentationTextSafe -Text $_
         }).Count -eq 0
     )
 
@@ -692,7 +526,7 @@ foreach ($historyObjectLine in $historyObjectLines) {
     if ([string]::IsNullOrWhiteSpace($historicalPath)) {
         continue
     }
-    if (Test-ForbiddenPath -Path $historicalPath) {
+    if ($historicalPath -cnotin $historicalScreenshots -and (Test-ForbiddenPath -Path $historicalPath)) {
         $historyPathsSafe = $false
         break
     }
@@ -708,7 +542,7 @@ $untrackedLines = @(
 )
 Write-CheckResult -Name 'untracked-files-absent' -Passed ($untrackedLines.Count -eq 0)
 
-$textExtensions = @('.md', '.ps1', '.txt', '.json', '.mjs', '.cjs', '.cs', '.yml', '.yaml', '.py', '.js', '.ts', '.tsx', '.css', '.html', '.gitignore', '.toml')
+$textExtensions = @('.md', '.ps1', '.txt', '.json', '.mjs', '.cjs', '.cs', '.yml', '.yaml', '.py', '.js', '.ts', '.tsx', '.css', '.html', '.gitignore', '.toml', '.ini', '.conf', '.config', '.properties')
 $sensitivePatterns = @(
     '(?<!\d)1[3-9]\d{9}(?!\d)',
     '(?<!\d)\d{17}[\dXx](?!\d)',
@@ -717,7 +551,7 @@ $sensitivePatterns = @(
     '(?i)(?<![A-Za-z0-9])[A-Za-z]:\\(?:Users|Documents and Settings)\\[^\s\\]+',
     '(?i)(?:gh[pousr]_|sk-)[A-Za-z0-9_-]{20,}'
 )
-$sensitiveScanExempt = @('uv.lock', 'app/frontend/pnpm-lock.yaml', 'app/frontend/package-lock.json')
+$sensitiveScanExempt = @('uv.lock')
 
 foreach ($trackedFile in $trackedFiles) {
     [byte[]] $bytes = if ($Staged) {
@@ -725,15 +559,12 @@ foreach ($trackedFile in $trackedFiles) {
     } else {
         Get-WorkTreeBytes -Root $repositoryRoot -Path $trackedFile
     }
-    $signatureSafe = if ($publicScreenshotFiles -ccontains $trackedFile) {
-        Test-PublicScreenshotSafe -Bytes $bytes
-    } else {
-        $null -ne $bytes -and -not (Test-MediaSignature -Bytes $bytes)
-    }
+    $signatureSafe = $null -ne $bytes -and -not (Test-MediaSignature -Bytes $bytes)
     Write-CheckResult -Name "public-signature:$trackedFile" -Passed $signatureSafe
 
     $extension = [IO.Path]::GetExtension($trackedFile).ToLowerInvariant()
-    $isTextFile = $textExtensions -contains $extension -or $trackedFile -in @('LICENSE', '.gitignore')
+    $isTextFile = $textExtensions -contains $extension -or $trackedFile -in @('LICENSE', '.gitignore') -or
+        $trackedFile -match '(^|/)\.env\.example$'
     if (-not $isTextFile) {
         continue
     }
@@ -748,6 +579,9 @@ foreach ($trackedFile in $trackedFiles) {
         Get-WorkTreeText -Root $repositoryRoot -Path $trackedFile
     }
     $contentSafe = $null -ne $text
+    if ($contentSafe -and (Test-KeyLiteral -Text $text -Path $trackedFile)) {
+        $contentSafe = $false
+    }
     if ($contentSafe) {
         foreach ($pattern in $sensitivePatterns) {
             if ($text -match $pattern) {
@@ -769,15 +603,15 @@ foreach ($documentFile in $documentationFiles) {
         Get-WorkTreeText -Root $repositoryRoot -Path $documentFile
     }
     Write-CheckResult -Name "text-only-document:$documentFile" -Passed (
-        Test-DocumentationTextSafe -Text $documentText -DocumentPath $documentFile
+        Test-DocumentationTextSafe -Text $documentText
     )
 }
 
 $agentsText = if ($Staged) { Get-IndexText -Path 'AGENTS.md' } else { Get-WorkTreeText -Root $repositoryRoot -Path 'AGENTS.md' }
 $materialsText = if ($Staged) { Get-IndexText -Path 'resume_materials.example.md' } else { Get-WorkTreeText -Root $repositoryRoot -Path 'resume_materials.example.md' }
 $preferencesText = if ($Staged) { Get-IndexText -Path 'job_search_preferences.example.md' } else { Get-WorkTreeText -Root $repositoryRoot -Path 'job_search_preferences.example.md' }
-$e2eSpecText = if ($Staged) { Get-IndexText -Path 'app/frontend/e2e/agent-fill.spec.ts' } else { Get-WorkTreeText -Root $repositoryRoot -Path 'app/frontend/e2e/agent-fill.spec.ts' }
-$e2eServerText = if ($Staged) { Get-IndexText -Path 'app/tests/e2e/mock_server.py' } else { Get-WorkTreeText -Root $repositoryRoot -Path 'app/tests/e2e/mock_server.py' }
+$e2eSpecText = if ($Staged) { Get-IndexText -Path 'app/browser-agent/windows/test/campus.mjs' } else { Get-WorkTreeText -Root $repositoryRoot -Path 'app/browser-agent/windows/test/campus.mjs' }
+$archiveTestText = if ($Staged) { Get-IndexText -Path 'app/browser-agent/windows/test/archive.mjs' } else { Get-WorkTreeText -Root $repositoryRoot -Path 'app/browser-agent/windows/test/archive.mjs' }
 
 $requiredAgentRules = @(
     'Settings → Computer use',
@@ -796,22 +630,19 @@ $requiredAgentRules = @(
     '不设置固定页数或岗位数量上限',
     '不能把单个关键词结果视为全站结果',
     'app/',
-    '## 投递记录与状态更新',
-    'api/agent/fill-completed',
-    'Invoke-BoardAgent.ps1',
-    'ApplicationId',
-    'email_extract',
-    'private/applications.sqlite'
+    '## 完成前检查与复核摘要',
+    '不得点击最终提交',
+    '不自动归档或同步邮箱'
 )
 foreach ($rule in $requiredAgentRules) {
     Write-CheckResult -Name 'required-agent-rule' -Passed ($null -ne $agentsText -and $agentsText.Contains($rule))
 }
 
 $requiredE2ESafetyRules = @(
-    @{ Name = 'e2e-agent-command'; Text = $e2eSpecText; Snippet = 'Invoke-BoardAgent.ps1' },
-    @{ Name = 'e2e-final-submit-remains-zero'; Text = $e2eSpecText; Snippet = "data-final-submit-count', '0'" },
-    @{ Name = 'e2e-private-fields-not-persisted'; Text = $e2eSpecText; Snippet = "not.toContain('mock-resume.pdf')" },
-    @{ Name = 'e2e-database-is-temp-isolated'; Text = $e2eServerText; Snippet = 'career-board-e2e-' }
+    @{ Name = 'e2e-final-submit-remains-zero'; Text = $e2eSpecText; Snippet = 'assert.equal(report.attempts,0)' },
+    @{ Name = 'e2e-isolated-workspace'; Text = $e2eSpecText; Snippet = 'mkdtemp(path.join(tmpdir()' },
+    @{ Name = 'archive-confirmation-required'; Text = $archiveTestText; Snippet = 'assert.throws(()=>newEntry(task,{...facts,confirmed})' },
+    @{ Name = 'archive-private-fields-excluded'; Text = $archiveTestText; Snippet = 'assert.doesNotMatch(JSON.stringify(row)' }
 )
 foreach ($rule in $requiredE2ESafetyRules) {
     Write-CheckResult -Name $rule.Name -Passed ($null -ne $rule.Text -and $rule.Text.Contains($rule.Snippet))

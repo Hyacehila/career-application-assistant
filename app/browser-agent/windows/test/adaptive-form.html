@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<title>校园招聘 · 在线简历</title>
+<style>
+  body{max-width:780px;margin:50px auto 240px;font:16px/1.6 sans-serif}
+  input,button,select,textarea,[contenteditable],[role=treeitem],[role=option],[role=checkbox]{font:inherit;padding:5px 10px}
+  label,fieldset,section,summary{margin:10px 0;display:block}
+  [contenteditable]{border:1px solid;min-height:60px;white-space:pre-wrap}
+  [role=dialog],[role=tree],[role=listbox]{padding:15px;background:#eff6f2}
+  [role=grid]{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+  [role=gridcell],[role=option],[role=treeitem],[role=checkbox]{cursor:pointer}
+  [role=checkbox][aria-checked=true],[role=option][aria-selected=true]{background:#cce6e0}
+  [role=tree]>ul{display:inline-block;vertical-align:top;margin:0}
+  #ranks{height:112px;overflow:auto;padding:0}
+  #ranks [role=option]{box-sizing:border-box;height:32px;margin:0}
+  .customChoice input{display:none}
+  .customChoice span{display:inline-block;border:1px solid #427353;padding:2px 10px;cursor:pointer}
+  .customChoice input:checked+span{background:#a8dfbd}
+  .switchInput{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+  [hidden]{display:none!important}
+</style>
+<h1>校园招聘申请</h1>
+<form id="application">
+  <section><h2>联系信息</h2>
+    <label>姓名<input required id="candidate"></label>
+    <label>出生日期<input id="birthday" role="combobox" required readonly aria-haspopup="dialog" aria-expanded="false" aria-controls="calendar"></label>
+    <div role="dialog" id="calendar" aria-label="选择日期" hidden></div>
+    <label>手机号码<input type="tel" id="phone" required></label>
+    <label>电子邮箱<input id="email" type="email" required></label>
+    <div class="form-item"><span class="field-label">现居地</span>
+      <button type="button" role="combobox" aria-expanded="false" aria-controls="regions" aria-haspopup="tree" aria-required="true" id="location">请选择省市区</button></div>
+    <div role="tree" id="regions" hidden></div>
+    <label>已保留的推荐码<input id="referral" value="KEEP" readonly></label>
+    <label>个人编号<input id="internal" disabled></label>
+  </section>
+  <details><summary>申请意向</summary>
+    <div role="radiogroup" aria-label="求职身份" aria-required="true">
+      <label class="customChoice"><input type="radio" name="kind" required><span>应届生</span></label>
+      <label class="customChoice"><input type="radio" name="kind" required><span>在职</span></label>
+    </div>
+    <label id="conditional" hidden>预计毕业时间<input type="month" required id="graduation"></label>
+    <label>最高学历<select required id="degree"><option value="na">请选择</option><option value="college">大学本科</option><option value="graduate">硕士研究生</option></select></label>
+    <label>主要语言<input role="combobox" aria-controls="languages" readonly aria-expanded="false" required></label>
+    <input class="switchInput" type="checkbox" id="remote" required><label for="remote">可远程实习</label>
+    <label>意向部门<input id="division" role="combobox" required readonly aria-expanded="false" aria-controls="division-list"></label>
+    <div id="division-list" role="dialog" aria-label="搜索部门" hidden><input type="search" aria-label="搜索"><ul role="listbox"></ul></div>
+    <label>技能方向<input id="abilities" role="combobox" required readonly aria-expanded="false" aria-controls="ability-list"></label>
+    <div id="ability-list" role="listbox" aria-multiselectable="true" hidden>
+      <span role="option" aria-selected="false">数据工程</span>
+      <span role="option" aria-selected="false">设计</span>
+      <span role="option" aria-selected="false">系统开发</span>
+      <button type="button">确定</button>
+    </div>
+    <label>专业类别<input id="classification" role="combobox" required readonly aria-expanded="false" aria-controls="ranks"></label>
+    <div id="ranks" role="listbox" hidden></div>
+    <div class="form-item" aria-required="true"><div class="field-label">编程工具</div>
+      <span role="checkbox" aria-checked="false" tabindex="0">Go</span>
+      <span role="checkbox" aria-checked="false" tabindex="0">Rust</span>
+      <span role="checkbox" aria-checked="false" tabindex="0">Java</span>
+    </div>
+    <label>证书获取月份<input id="certificate" role="combobox" readonly required aria-haspopup="dialog" aria-expanded="false" aria-controls="months"></label>
+    <div role="dialog" id="months" hidden></div>
+    <label>资格考试日期<input id="exam" placeholder="YYYY/MM/DD" required pattern="[0-9]{4}/[0-9]{2}/[0-9]{2}"></label>
+    <div class="form-item"><span class="field-label">外语水平</span>
+      <div tabindex="0" class="custom-select" aria-owns="levels" aria-expanded="false" aria-required="true" id="languageLevel">请选择</div></div>
+    <label>培训起止时间<input id="training" role="combobox" readonly required aria-haspopup="dialog" aria-expanded="false" aria-controls="period"></label>
+    <div role="dialog" id="period" hidden></div>
+  </details>
+  <details><summary>个人介绍及作品</summary>
+    <div role="textbox" aria-label="个人简介" aria-required="true" contenteditable="true" id="bio"></div>
+    <label>个人主页<input type="url" required id="site"></label>
+    <label>其他说明<textarea required id="memo"></textarea></label>
+  </details>
+  <section id="work"><h2>实习经历 <button type="button" id="add">添加实习经历</button></h2></section>
+  <section><h2>本次申请</h2>
+    <label><input id="truth" type="checkbox" required>我确认上述填写的信息真实</label>
+    <label><input id="background" type="checkbox">同意背景调查</label>
+    <label><input id="marketing" type="checkbox">接收营销推送</label>
+    <label><input id="bundled" type="checkbox">我确认上述填写的信息真实并授权长期保留</label>
+  </section>
+  <button type="button" id="save">保存草稿</button><output id="receipt">草稿已保存</output>
+  <button type="button" id="preview">提交前预览</button><button type="submit">确认投递</button>
+</form>
+<ul id="languages" role="listbox" hidden></ul>
+<ul id="levels" role="listbox" hidden></ul>
+<script>
+const by=id=>document.getElementById(id);
+const variant=location.pathname.endsWith('b');
+window.audit=[];
+const audit=action=>window.audit.push(action);
+const language=document.querySelector('[aria-controls=languages]');
+language.onclick=()=>{
+  audit('open-portal');
+  language.setAttribute('aria-expanded','true');by('languages').hidden=false;
+  by('languages').replaceChildren(...['Python','JavaScript','Ｃ＋＋'].map(text=>item('li',text,()=>{
+    language.value=text;language.setAttribute('aria-expanded','false');by('languages').hidden=true;audit('portal');
+  },'option')));
+};
+by('remote').onchange=()=>audit('label');
+by('languageLevel').onclick=()=>{
+  by('languageLevel').setAttribute('aria-expanded','true');by('levels').hidden=false;
+  by('levels').replaceChildren(...['基础','熟练','精通'].map(text=>item('li',text,()=>{
+    by('languageLevel').innerText=text;
+    by('languageLevel').setAttribute('aria-expanded','false');by('levels').hidden=true;audit('custom');
+  },'option')));
+};
+by('training').onclick=()=>{
+  const panel=by('period'),selected=[];
+  by('training').setAttribute('aria-expanded','true');panel.hidden=false;
+  function years(){
+    const heading=selected.length?'请选择结束年份':'请选择开始年份';
+    panel.replaceChildren(item('h3',heading),...[2022,2023,2024,2025,2026,2027].map(year=>
+      item('button',year+'年',()=>months(year))));
+  }
+  function months(year){
+    panel.replaceChildren(item('h3',(selected.length?'结束月份':'起始月份')),item('button',year+'年',years),
+      ...Array.from({length:12},(_,i)=>item('button',(i+1)+'月',()=>{
+        selected.push(year+'-'+String(i+1).padStart(2,'0'));
+        if(selected.length===1){audit('start');years();return;}
+        panel.replaceChildren(item('h3','培训周期'),item('button','确定',()=>{
+          by('training').value=selected.join(' 至 ');panel.hidden=true;
+          by('training').setAttribute('aria-expanded','false');audit('end');
+        }));
+      })));
+  }
+  years();
+};
+for(const id of ['marketing','background','bundled','preview'])by(id).onclick=()=>audit('forbidden');
+by('application').onsubmit=event=>{event.preventDefault();audit('submit');fetch(location.pathname+'/submit',{method:'POST'});};
+by('truth').onchange=()=>{
+  const form=by('application');
+  audit(!form.checkValidity() || !by('bio').innerText.trim() || !by('location').textContent.includes('/') ||
+    by('work').querySelectorAll('fieldset').length!==2?'premature':'truth');
+};
+function item(tag,label,action,role){
+  const node=document.createElement(tag);
+  node.textContent=label;
+  if(tag==='button')node.type='button';
+  if(role)node.setAttribute('role',role);
+  node.onclick=action;
+  return node;
+}
+function open(id,build){
+  const owner=by(id),panel=by(owner.getAttribute('aria-controls'));
+  owner.onclick=()=>{
+    panel.hidden=false;owner.setAttribute('aria-expanded','true');
+    build(panel,value=>{
+      if(owner.tagName==='INPUT')owner.value=value;
+      else owner.textContent=value;
+      owner.setAttribute('aria-expanded','false');panel.hidden=true;
+      owner.dispatchEvent(new Event('change',{bubbles:true}));
+    });
+  };
+}
+function calendar(monthOnly){
+  return (panel,finish)=>{
+    let year=variant?1993:2026,month=variant?2:12;
+    function draw(){
+      panel.replaceChildren();
+      panel.append(item('button',year+'年',years),item('button',month+'月',months));
+      const grid=document.createElement('div');grid.setAttribute('role','grid');panel.append(grid);
+      for(let d=1;d<=new Date(year,month,0).getDate();d++){
+        const button=item('button',d,()=>{
+          audit('day');finish(year+'年'+month+'月'+d+'日');
+        },'gridcell');
+        if(d===2)button.disabled=true;
+        grid.append(button);
+      }
+    }
+    let start;
+    function years(){
+      start??=Math.floor(year/10)*10;
+      audit('years');panel.replaceChildren();
+      panel.append(item('button',variant?'Previous decade':'上十年',()=>{start-=10;years();}),
+        item('h3',start+'–'+(start+9)),item('button',variant?'Next decade':'下十年',()=>{start+=10;years();}));
+      for(let y=start;y<start+10;y++)panel.append(item('button',String(y),()=>{year=y;audit('year');months();}));
+    }
+    function months(){
+      panel.replaceChildren(item('h3',year+'年'));
+      for(let m=1;m<=12;m++)panel.append(item('button',variant?['一','二','三','四','五','六','七','八','九','十','十一','十二'][m-1]+'月':m+'月',
+        ()=>{month=m;audit('month');if(monthOnly)finish(year+'年'+month+'月');else draw();}));
+    }
+    if(monthOnly)years();else draw();
+  };
+}
+open('birthday',calendar(false));open('certificate',calendar(true));
+open('location',(panel,finish)=>{
+  panel.replaceChildren();
+  const tree={'浙江省':{'杭州市':['西湖区','上城区'],'宁波市':['鄞州区']},'江苏省':{'苏州市':['姑苏区','吴中区'],'南京市':['鼓楼区']}};
+  function level(data,path){
+    const list=document.createElement('ul');list.setAttribute('role','group');panel.append(list);
+    const labels=Array.isArray(data)?data:Object.keys(data);
+    for(const text of variant?labels.reverse():labels){
+      const row=item('li',text,()=>{
+        audit('tree');const next=[...path,text];
+        if(Array.isArray(data))finish(next.join(' / '));
+        else{
+          panel.setAttribute('aria-busy','true');
+          setTimeout(()=>{level(data[text],next);panel.removeAttribute('aria-busy');},380);
+        }
+      },'treeitem');list.append(row);
+    }
+  }
+  level(tree,[]);
+});
+open('division',(panel,finish)=>{
+  const input=panel.querySelector('input'),list=panel.querySelector('ul');
+  list.replaceChildren(item('li','职能支持',()=>finish('职能支持'),'option'));
+  input.oninput=()=>{
+    audit('search');panel.setAttribute('aria-busy','true');
+    setTimeout(()=>{
+      const choices=['平台开发组','数据管理组','产品设计组'].filter(label=>label.includes(input.value));
+      list.replaceChildren(...choices.map(label=>item('li',label,()=>finish(label),'option')));
+      panel.removeAttribute('aria-busy');
+    },780);
+  };
+});
+open('abilities',(panel,finish)=>{
+  const items=[...panel.querySelectorAll('[role=option]')];
+  for(const option of items)option.onclick=()=>option.setAttribute('aria-selected',String(option.getAttribute('aria-selected')!=='true'));
+  panel.querySelector('button').onclick=()=>{audit('apply-selection');finish(items.filter(option=>option.getAttribute('aria-selected')==='true').map(item=>item.textContent).join('、'));};
+});
+open('classification',(panel,finish)=>{
+  const count=34;
+  function render(){
+    const start=Math.max(0,Math.floor(panel.scrollTop/32)-1);
+    const wrap=document.createElement('div');wrap.style.height=count*32+'px';wrap.style.boxSizing='border-box';
+    wrap.style.paddingTop=start*32+'px';
+    for(let index=start;index<Math.min(start+6,count);index++){
+      const label=index===23?'应用数学':index===29?'计算机科学':'专业类 '+index;
+      wrap.append(item('div',label,()=>finish(label),'option'));
+    }
+    panel.replaceChildren(wrap);
+  }
+  panel.onscroll=()=>{audit('scroll');render();};render();
+});
+for(const input of document.querySelectorAll('input[name=kind]'))input.onchange=()=>setTimeout(()=>{by('conditional').hidden=false;},650);
+for(const option of document.querySelectorAll('[role=checkbox]'))option.onclick=()=>option.setAttribute('aria-checked',String(option.getAttribute('aria-checked')!=='true'));
+by('add').onclick=()=>{
+  const row=document.createElement('fieldset');
+  row.innerHTML='<legend>实习记录</legend><label>企业名称<input required></label><label>岗位<input required></label>'+
+    '<label>开始月份<input required type="month"></label><label>结束月份<input type="month"></label>'+
+    '<label><input type="checkbox">至今</label><label>工作内容<textarea></textarea></label>'+
+    '<button type="button" onclick="audit(\'forbidden\')">删除经历</button>';
+  row.querySelector('[type=checkbox]').onchange=()=>{row.querySelectorAll('[type=month]')[1].disabled=true;};
+  by('work').append(row);
+};
+window.answers=()=>({
+  ...Object.fromEntries(['candidate','phone','email','birthday','graduation','division','abilities','classification','certificate','site','memo'].map(id=>[id,by(id).value])),
+  location:by('location').textContent,bio:by('bio').innerText,identity:document.querySelector('input[name=kind]:checked')?.parentNode.innerText.trim()||'',
+  coding:[...document.querySelectorAll('[role=checkbox][aria-checked=true]')].map(node=>node.innerText),
+  primary:language.value,remote:by('remote').checked,degree:by('degree').value,
+  level:by('languageLevel').innerText,training:by('training').value,exam:by('exam').value,
+  internships:[...by('work').querySelectorAll('fieldset')].map(row=>[...row.querySelectorAll('input,textarea')].map(field=>field.type==='checkbox'?field.checked:field.value)),
+  truth:by('truth').checked,referral:by('referral').value,untouched:['background','marketing','bundled'].every(id=>!by(id).checked)&&!by('internal').value,
+});
+by('save').onclick=async()=>{
+  by('receipt').innerText='保存中';
+  const result=await fetch(location.pathname+'/draft',{method:'POST',body:JSON.stringify(window.answers())});
+  if(result.ok)by('receipt').innerText='草稿已保存';
+};
+</script>
+</html>

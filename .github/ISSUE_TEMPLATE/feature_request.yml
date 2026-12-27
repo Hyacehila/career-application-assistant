@@ -5,13 +5,13 @@ body:
   - type: markdown
     attributes:
       value: |
-        Requests must preserve loopback-only operation, least privilege, private-data separation, and personal final submission.
-        建议必须保持仅限 loopback、最小权限、私密数据隔离和用户本人最终提交。
+        Requests must preserve least privilege, private-data separation, and personal final submission.
+        建议必须保持最小权限、私密数据隔离和用户本人最终提交。
   - type: textarea
     id: problem
     attributes:
       label: Problem / 问题
-      description: What user problem should be solved? Do not include real candidate or mailbox data. / 要解决什么用户问题？请勿提供真实候选人或邮箱数据。
+      description: What user problem should be solved? Do not include real candidate data. / 要解决什么用户问题？请勿提供真实候选人数据。
     validations:
       required: true
   - type: textarea

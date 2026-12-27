@@ -12,14 +12,21 @@
 *.local.md
 *.private.md
 
+# Credentials at any depth, including inside app/ and scripts/
+.[eE][nN][vV]
+.[eE][nN][vV].*
+!.env.example
+*.[pP][eE][mM]
+*.[kK][eE][yY]
+*.[pP]12
+*.[pP][fF][xX]
+[mM][oO][dD][eE][lL][sS].[bB][iI][nN]
+
 # Attachments and exported documents
 *.pdf
 *.jpg
 *.jpeg
 *.png
-!docs/assets/screenshots/career-application-assistant-hero.png
-!docs/assets/screenshots/demo-board.png
-!docs/assets/screenshots/demo-assessment-detail.png
 *.gif
 *.webp
 *.svg
@@ -61,11 +68,10 @@
 .DS_Store
 Thumbs.db
 
-# Node, Python caches and frontend build output
+# Node and Python caches
 node_modules/
 .venv/
 .pytest_cache/
-app/frontend/dist/
 *.tsbuildinfo
 __pycache__/
 *.pyc

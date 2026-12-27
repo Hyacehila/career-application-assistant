@@ -34,9 +34,9 @@ jobs:
       - name: Set up Node
         uses: actions/setup-node@v7
         with:
-          node-version: "22"
+          node-version: "24"
           cache: pnpm
-          cache-dependency-path: app/frontend/pnpm-lock.yaml
+          cache-dependency-path: app/browser-agent/pnpm-lock.yaml
 
       - name: Check public release policy
         shell: pwsh
@@ -46,18 +46,18 @@ jobs:
         shell: pwsh
         run: uv sync --locked --extra dev --python 3.12
 
-      - name: Run backend tests
+      - name: Test public scripts and documentation
         shell: pwsh
         run: uv run --locked --extra dev python -m pytest app\tests -q
 
-      - name: Install frontend dependencies
+      - name: Install CareerDesk dependencies
         shell: pwsh
-        run: pnpm --dir app\frontend install --frozen-lockfile
+        run: pnpm --dir app\browser-agent install --frozen-lockfile
 
-      - name: Run frontend tests
+      - name: Test form completion, profile handling and archiving
         shell: pwsh
-        run: pnpm --dir app\frontend test
+        run: pnpm --dir app\browser-agent test:completion
 
-      - name: Build frontend
+      - name: Build and check the Windows package
         shell: pwsh
-        run: pnpm --dir app\frontend build
+        run: pnpm --dir app\browser-agent build
