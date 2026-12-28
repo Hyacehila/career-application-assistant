@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { basename, extname, isAbsolute } from 'node:path';
 import { stat } from 'node:fs/promises';
 import { attachmentInfo } from './attachments.mjs';
+import { foreignContext } from './personal-fields.mjs';
 import { asksRank, matchingChoices, selections } from './choices.mjs';
 import { asksEducationLevel } from './education.mjs';
 import { dateSide, experienceHeadings } from './experiences.mjs';
@@ -65,54 +66,101 @@ function requiredMarker(label){
     !node.innerText?.trim() && node.checkVisibility() && pseudoStar(node));
 }
 
-function fieldCaption(element,selectedText,marked){
-  if(!element.matches('input:not([type=button],[type=submit],[type=file]),textarea,select,[role=combobox],[contenteditable=true],[contenteditable=plaintext-only],button[aria-haspopup],[tabindex][aria-controls],[tabindex][aria-owns]'))return;
-  const associated=[...(element.labels||[])];
-  for(const id of (element.getAttribute('aria-labelledby')||'').split(/\s+/u)){
-    const label=document.getElementById(id);
-    if(label)associated.push(label);
+// Collect labels only, never the values of the neighbouring inputs. Include
+// the section in the live identity so a recycled row invalidates an old plan.
+function fieldSection(element){
+  const headings='legend,h1,h2,h3,h4,h5,h6,[role=heading],[class*=section-title i],[class*=sectionTitle i]';
+  const titles=[];
+  const add=text=>{
+    const short=text?.trim().replace(/\s+/gu,' ');
+    if(short && short.length<=90 && !titles.includes(short))titles.push(short);
+  };
+  for(let row=element;row && !row.matches('body,html,main');row=row.parentElement){
+    if(row!==element && row.matches('section,article,fieldset,form,[role=group],[role=region]')){
+      add(row.getAttribute('aria-label'));
+      for(const id of (row.getAttribute('aria-labelledby')||'').split(/\s+/u)){
+        const label=id && row.getRootNode().getElementById(id);
+        if(label && !label.querySelector('input,textarea,select,[contenteditable]'))add(label.innerText);
+      }
+    }
+    let found=false;
+    for(let node=row.previousElementSibling;node;node=node.previousElementSibling){
+      if(node.matches(headings) && node.checkVisibility() && !node.querySelector('input,select,textarea')){
+        add(node.innerText);found=true;break;
+      }
+      // A group can have a short plain title before several input rows.
+      if(!titles.length && node.matches('div,strong,b') && !node.children.length && node.checkVisibility() &&
+        /^[\p{L}\s（）() /·-]{2,24}$/u.test(node.innerText.trim()))add(node.innerText);
+    }
+    if(row.matches('form') || found && titles.length>=2 || titles.length>=3)break;
   }
-  const names=associated.map(node=>{
+  return titles;
+}
+
+function fieldCaption(element,selectedText,marked,section){
+  if(!element.matches('input:not([type=button],[type=submit],[type=file]),textarea,select,[role=combobox],[contenteditable=true],[contenteditable=plaintext-only],button[aria-haspopup],[tabindex][aria-controls],[tabindex][aria-owns]'))return;
+  const labelsFor=el=>{
+    const ids=(el.getAttribute('aria-labelledby')||'').split(/\s+/u).filter(Boolean);
+    return [...(el.labels||[]),...ids.map(id=>el.getRootNode().getElementById(id)).filter(Boolean)];
+  };
+  const caption=node=>{
+    if(!node.querySelector('input,select,textarea,button,[role=combobox],[contenteditable]'))return node.textContent.trim();
     const copy=node.cloneNode(true);
-    copy.querySelectorAll('input,select,textarea,button,[role=combobox]').forEach(child=>child.remove());
+    copy.querySelectorAll('input,select,textarea,button,[role=combobox],[contenteditable]').forEach(child=>child.remove());
     return copy.textContent.trim();
-  }).filter(Boolean);
+  };
+  const associated=labelsFor(element);
+  const names=associated.map(caption).filter(Boolean);
   // Some forms put both the caption and the only required mark inside the
   // placeholder. Keep this in the identity so a later change invalidates a write.
-  const hasStar=value=>/^[*＊✱]|[*＊✱]$/u.test(value?.trim()||'');
-  let required=associated.some(marked) || hasStar(element.placeholder) || hasStar(element.getAttribute('aria-label'));
-  let text='',dialCode,dialCodeControl=false,pairedName=false;
+  const stars=value=>/^[*＊✱](?![*＊✱])|(?<![*＊✱])[*＊✱]$/u.test(value?.trim()||'');
+  const placeholder=element.placeholder?.trim() || '';
+  const masked=/[*＊✱]{2}/u.test(placeholder);
+  const labelled=associated.some(marked) || stars(element.getAttribute('aria-label'));
+  let required=labelled || !masked && stars(placeholder);
+  let text='',dialCode,dialCodeControl=false,pairedName=false,nameGroup,countryHint=false;
   const candidates='input:not([type=hidden],[type=file],[type=button],[type=submit]),textarea,select,[role=combobox],[contenteditable=true],[contenteditable=plaintext-only]';
   const optionRegion='[role=listbox],[role=option],[role=menu],[role=menuitem],[class*=dropdown i],[class*=option i]';
+  const prompt=el=>{
+    const title=el.getAttribute('aria-label') || (el===element?names:labelsFor(el).map(caption)).join(' ');
+    return (title || el.placeholder || '').trim()
+      .replace(/^[*＊✱\s]+|[*＊✱:：\s]+$/gu,'').replace(/^(?:请填写|请输入)\s*/u,'').slice(0,64);
+  };
+  const own=prompt(element);
+  const contextual=['text','email','tel','url','select-one'].includes(element.type) && !element.matches('[autocomplete~="one-time-code" i]');
+  const titles=contextual?section(element):[];
+  let neighbours=[];
   for(let parent=element.parentElement;parent;parent=parent.parentElement){
-    if(parent.matches('form,main,body'))break;
+    if(parent.matches('main,body'))break;
     const peers=[...parent.querySelectorAll(candidates)].filter(node=>node!==element && node.checkVisibility());
+    if(peers.length && contextual){
+      const row=peers.filter(el=>element.form===el.form && !el.matches(':disabled,[readonly]') &&
+        !el.closest('[inert],[aria-disabled=true]') && el.checkVisibility({checkOpacity:true,checkVisibilityCSS:true}));
+      neighbours=row.slice(0,8).map(prompt).filter(Boolean);
+      // A group can also contain a phone or e-mail. Pair only one
+      // complementary name in the same section of this form.
+      if(element.type==='text' && /^(?:姓|姓氏|名|名字)$/u.test(own)){
+        const parts=row.filter(el=>el.type==='text' && /^(?:姓|姓氏|名|名字)$/u.test(prompt(el)) &&
+          JSON.stringify(section(el))===JSON.stringify(titles));
+        pairedName=parts.length===1 && parts[0]!==element && own[0]!==prompt(parts[0])[0];
+        if(pairedName){
+          const inputs=[...(element.form?.elements || element.getRootNode().querySelectorAll('input'))];
+          nameGroup=[inputs.indexOf(element),inputs.indexOf(parts[0])].sort((a,b)=>a-b).join('/');
+        }
+      }
+      if(!text && !names.length && !element.getAttribute('aria-label') && !element.title &&
+        element.type==='select-one' && row.some(el=>/^(?:邮政编码|邮编)$/u.test(prompt(el))) &&
+        row.filter(el=>el.tagName==='SELECT').length===0){
+        // This is only a candidate. The model checks the actual option
+        // labels, adjacent questions and ownership before it can be used.
+        countryHint=true;text='国家 / 地区';
+      }
+    }
+    if(parent.matches('form'))break;
     // A dial code and its local phone input can share a mandatory caption.
-    // The code must never be treated as the phone number itself.
     if(peers.length){
       const [code]=peers;
       if(peers.length!==1)break;
-      // Only pair two adjacent fields in their own row. A distant surname
-      // (for example a reference's) cannot disambiguate a lone "名字".
-      const prompt=el=>(el.getAttribute('aria-label') || el.labels?.[0]?.innerText || el.placeholder || '')
-        .trim().replace(/^[*＊✱\s]+|[*＊✱:：\s]+$/gu,'').replace(/^(?:请填写|请输入)\s*/u,'');
-      if(element.type==='text' && code.type==='text' && !code.matches(':disabled,[readonly]') &&
-        !code.closest('[inert],[aria-disabled=true]') && element.form===code.form){
-        const pair=[prompt(element),prompt(code)];
-        if(pair.some(label=>/^(?:姓|姓氏)$/u.test(label)) && pair.some(label=>/^(?:名|名字)$/u.test(label))){
-          const title=parent.previousElementSibling;
-          const context=[parent.getAttribute('aria-label'),parent.innerText,
-            title && !title.querySelector(candidates)?title.innerText:''].join(' ');
-          pairedName=!/紧急联系人|推荐人|导师|家属|监护人|证明人|emergency contact|reference|referee|guardian/iu.test(context);
-        }
-      }
-      // An unnamed country menu beside a postal code, never a dial code
-      // or an isolated nationality / work location question.
-      if(!text && !names.length && !element.getAttribute('aria-label') && !element.title &&
-        element.type==='select-one' && /^(?:邮政编码|邮编)$/u.test(prompt(code))){
-        const choices=new Set([...element.options].map(option=>option.text.trim()));
-        if(['中国','日本','加拿大','英国','美国'].every(label=>choices.has(label)))text='国家 / 地区';
-      }
       const subscriber=el=>el.matches('input:not([readonly])') &&
         (el.type==='tel' || /手机|电话|mobile|phone|tel-national/iu.test([el.placeholder,el.getAttribute('aria-label'),el.autocomplete].join(' ')));
       const prefix=el=>{
@@ -143,7 +191,8 @@ function fieldCaption(element,selectedText,marked){
       required ||=labels.some(label=>label.innerText.trim()===text && marked(label));
     }
   }
-  return {text,required,names,dialCode,dialCodeControl,pairedName};
+  return {text,required,names,dialCode,dialCodeControl,pairedName,nameGroup,countryHint,titles,neighbours,masked,
+    mandatory:element.required || element.getAttribute('aria-required')==='true'};
 }
 
 function popupSignal(element){
@@ -353,9 +402,10 @@ function withControlIdentity(method){
     'const selectionFor=element=>popup(element)?display(element):"";'+
     'const tags=popup(this) && !this.value && this.getAttribute("aria-expanded")!=="true"?('+pickerTags.toString()+')(this):[];'+
     'const selectedText=tags.length?tags.join("、"):selectionFor(this);'+
-    'identity.push(('+fieldCaption.toString()+')(this,selectedText,marked),popup(this),'+
+    'const readCaption=()=>('+fieldCaption.toString()+')(this,selectedText,marked,('+fieldSection.toString()+'));'+
+    'identity.push(readCaption(),popup(this),'+
     '('+repeatContext.toString()+')(this,'+JSON.stringify(experienceHeadings)+'),('+dateSegment.toString()+')(this,selectionFor,marked),selectedText,('+closedFormSection.toString()+')(this),('+choiceGroup.toString()+')(this,marked),('+linkedFormStep.toString()+')(this,'+nextStepLabel.toString()+'));'+
-    'return ('+method.toString()+').call(this,identity,proxy,...args);}'};
+    'return ('+method.toString()+').call(this,identity,proxy,...args,readCaption);}'};
 }
 
 export function isApplicationEntry(target){
@@ -364,7 +414,7 @@ export function isApplicationEntry(target){
 
 // Keep a short-lived witness for an old receipt changing to "saving" and back
 // between two accessibility snapshots. Never count an unchanged success label.
-function observeReceipt(saved,failed){
+function observeReceipt(saved,failed,root=document.body){
   let fresh=false,cleared=false,error=false;
   const observer=new MutationObserver(records=>{
     for(const change of records){
@@ -378,7 +428,7 @@ function observeReceipt(saved,failed){
       if(failed.test(after) && !failed.test(before))error=true;
     }
   });
-  observer.observe(document.body,{subtree:true,childList:true,characterData:true,characterDataOldValue:true});
+  observer.observe(root,{subtree:true,childList:true,characterData:true,characterDataOldValue:true});
   const timeout=setTimeout(()=>observer.disconnect(),16000);
   return close=>{
     if(close){clearTimeout(timeout);observer.disconnect();}
@@ -425,7 +475,7 @@ function formViewports(request){
 export function controlActions(target,pageUrl){
   const actions=['inspect'];
   const name=target.name+' '+target.label+' '+target.warning+' '+(target.choiceGroup?.label||'')+' '+(target.buttonText||'');
-  if(target.authentication || target.privacyReview || target.type==='password' || forbid.test(name))return actions;
+  if(target.contextBlocked || target.authentication || target.privacyReview || target.type==='password' || forbid.test(name))return actions;
   const entry=isApplicationEntry(target);
   if(target.href && !(entry && sameJob(pageUrl,target.href)))return actions;
   if(/推荐码|内推码|推荐人编码|referral code/iu.test(name) && target.value?.trim())return actions;
@@ -460,7 +510,7 @@ async function observeNodes(nodes,inspect){
 }
 
 export async function makeEngine(host,page){
-  let openedPopup,pendingSearch;
+  let openedPopup,pendingSearch,uploadWatcher;
   let headerUrl,job={},nextHeaderRead=0;
   const sharedPopupLabels=new Set();
   async function callOnNode(id,fn,returnByValue,args,objectGroup){
@@ -505,6 +555,9 @@ export async function makeEngine(host,page){
   }
   async function watchDraft(saved,failed){
     const {result}=await page.cdp('Runtime.evaluate',{expression:'('+observeReceipt.toString()+')('+saved+','+failed+')'});
+    return receiptReader(result);
+  }
+  function receiptReader(result){
     if(!result.objectId)return;
     const objectId=result.objectId;
     return async(close=false)=>{
@@ -516,6 +569,22 @@ export async function makeEngine(host,page){
         if(close)await page.cdp('Runtime.releaseObject',{objectId}).catch(()=>{});
       }
     };
+  }
+  async function stopUploadObserver(){
+    const read=uploadWatcher;
+    uploadWatcher=undefined;
+    if(read)await read(true).catch(()=>{});
+  }
+  // On a replacement the old success label can disappear and return
+  // between two snapshots. Observe only the verified file region.
+  async function watchReplacement(target,scope){
+    const method={toString:()=> 'function(scope){return ('+attachmentInfo.toString()+')(this,scope,('+observeReceipt.toString()+'));}'};
+    const watcher=await callOnNode(target.id,method,false,[scope]);
+    if(watcher.type!=='function'){
+      if(watcher.objectId)await page.cdp('Runtime.releaseObject',{objectId:watcher.objectId}).catch(()=>{});
+      throw Error('ATTACHMENT_REVIEW');
+    }
+    return receiptReader(watcher);
   }
   // A hidden Chrome target can wait five seconds to acknowledge mouseMoved.
   // Send the same trusted left click at the hit-tested point, without hover
@@ -681,7 +750,7 @@ export async function makeEngine(host,page){
           // paragraph alongside it. Do not turn the label into a click proxy.
           if(el.type!=='checkbox' || el.closest('[hidden],[aria-hidden=true],[role=checkbox]'))return;
           const label=el.closest('label'),note=label?.nextElementSibling;
-          if(!visible(label) || !note?.matches('p') || !visible(note) ||
+          if(!visible(label) || !note?.matches('p,span,div,small,[role=note]') || !visible(note) ||
             label.parentElement.querySelectorAll('input,select,textarea,[role=checkbox]').length!==1)return;
         }
         if(el.getRootNode().host?.matches('input[type=date],input[type=month]'))return;
@@ -714,7 +783,10 @@ export async function makeEngine(host,page){
         const selected=buttonSelection && !/^(?:请选择|请输入|选择|请搜索|select |choose |yyyy|年[ /-]月)/iu.test(buttonSelection)?buttonSelection:'';
         return {identity,caption,associatedLabels:captionMeta?.names,popup,searchable,record,dateSegment,sectionClosed,choiceGroup,step,explicitLabel,fallbackRole,placeholder:el.placeholder,tag:el.tagName,type:el.isContentEditable?'textarea':el.type||'',label:el.getAttribute('aria-label')||el.title||el.placeholder||'',
           authentication,checkContext,checkHasLink,labelProxy:Boolean(proxy),reviewOnly,
-          dialCode:captionMeta?.dialCode,dialCodeControl:captionMeta?.dialCodeControl,pairedName:captionMeta?.pairedName,
+          dialCode:captionMeta?.dialCode,dialCodeControl:captionMeta?.dialCodeControl,pairedName:captionMeta?.pairedName,nameGroup:captionMeta?.nameGroup,
+          titles:captionMeta?.titles,neighbours:captionMeta?.neighbours,countryHint:captionMeta?.countryHint,masked:captionMeta?.masked,
+          firstOption:el.type==='select-one'?el.options[0]?.text:undefined,
+          firstSelected:el.type==='select-one' && el.selectedIndex===0,
           maxLength:el.maxLength>=0?el.maxLength:undefined,
           heading:heading.trim().slice(0,100),warning:[described,el.title,region?.querySelector(':scope > h2,:scope > h3,:scope > legend')?.textContent,el.parentElement?.querySelector(':scope > small,:scope > p')?.innerText].filter(Boolean).join(' '),
           value:authentication?'':popup && el.tagName!=='INPUT'?selected:el.isContentEditable?el.innerText.trim():el.value??el.textContent?.trim()?.slice(0,80),
@@ -761,8 +833,24 @@ export async function makeEngine(host,page){
       const useCaption=caption && !['checkbox','radio','file'].includes(meta.type) && (!meta.explicitLabel || labelIsSelection);
       const name=segment?(segment.label || (segment.side==='start'?'开始时间':'结束时间'))+'（'+(segment.unit==='year'?'年':'月')+'）':
         useCaption?caption:meta.popup && meta.tag!=='INPUT' && meta.explicitLabel?meta.explicitLabel:fallbackName || meta.explicitLabel || '';
-      const privacy=meta.type==='checkbox' && !meta.choiceGroup && (meta.reviewOnly || !name) && privacyCaption(meta.checkContext);
+      if(meta.pairedName && foreignContext(meta))meta.pairedName=false;
+      // An enclosing fieldset does not turn separate agreements into one
+      // multi-choice question. Count and protect each actual statement.
+      let privacy;
+      if(meta.type==='checkbox' && (meta.reviewOnly || !name || meta.choiceGroup)){
+        privacy=privacyCaption(meta.checkContext);
+        // A mandatory check with a detached explanation still deserves its
+        // own review item if the wording is unfamiliar. Never infer a click.
+        if(!privacy && meta.individuallyRequired && meta.checkContext && (meta.reviewOnly || !name)){
+          privacy='待确认的勾选项';
+          meta.detachedStatement=true;
+        }
+      }
       if(meta.reviewOnly && !privacy)return;
+      if(privacy){
+        meta.choiceGroup=undefined;
+        meta.required ||= /^[*＊✱]|[*＊✱]$/u.test(meta.checkContext.trim());
+      }
       return {...meta,dateSegment:segment,ref,id:n.id,name:meta.calendarDate || privacy || meta.attachmentLabel || name,privacyReview:Boolean(privacy),
         role:meta.calendarDate?'option':meta.popup?'combobox':n.role||meta.fallbackRole};
     });
@@ -855,9 +943,10 @@ export async function makeEngine(host,page){
       const file=await stat(value).catch(()=>null);
       if(!file?.isFile())throw Error('ATTACHMENT_MISSING');
       const m=await onNode(target.id,attachmentInfoMethod());
-      if(!m || m.problem || m.viewOnly || m.key!==target.attachment || !(m.empty || m.replace && m.files.length===1))throw Error('ATTACHMENT_REVIEW');
+      if(!m || m.problem || m.viewOnly || m.key!==target.attachment || Boolean(m.scope.split)!==Boolean(target.separateFileList) ||
+        JSON.stringify(m.context)!==JSON.stringify(target.fileContext) || !(m.empty || m.replace && m.files.length===1))throw Error('ATTACHMENT_REVIEW');
       if(m.formats && !m.formats.includes(extname(value).toLowerCase()))throw Error('ATTACHMENT_REVIEW');
-      previousUpload={scope:m.scope,id:target.id,size:file.size,modified:file.mtimeMs,
+      previousUpload={scope:m.scope,context:m.context,id:target.id,size:file.size,modified:file.mtimeMs,
         clearReceipt:!m.acknowledged,clearCard:!m.files.includes(basename(value)),
         emptySelection:m.selected.length===0};
     }else if(verb==='fill'){
@@ -866,16 +955,25 @@ export async function makeEngine(host,page){
     }
     const mark='cd-'+randomUUID();
     const selector='[data-careerdesk-action="'+mark+'"]';
-    const issue=await onNode(target.id,withControlIdentity(function(identity,proxy,expected,mark,url,verb,answer,replaceValue){
+    const issue=await onNode(target.id,withControlIdentity(function(identity,proxy,expected,mark,url,verb,answer,replaceValue,contextual,readCaption){
       const hit=verb==='choose' && proxy || this;
       if(!this.isConnected || (!hit.checkVisibility({checkOpacity:true,checkVisibilityCSS:true}) && verb!=='upload') || location.href!==url ||
          this.matches(':disabled') || this.closest('[aria-disabled=true],[inert]') || hit.hasAttribute('data-careerdesk-action'))return 'STALE_CONTROL';
-      if(expected && JSON.stringify(identity)!==JSON.stringify(expected))return 'STALE_CONTROL';
+      // Neighbours are evidence for a contextual decision, not part of an
+      // independent control. An unrelated conditional field may just appear.
+      const evidence=contextual?undefined:(key,part)=>key==='neighbours'?undefined:part;
+      if(expected && JSON.stringify(identity,evidence)!==JSON.stringify(expected,evidence))return 'STALE_CONTROL';
       if(verb==='choose' && (this.checked || this.getAttribute('aria-checked')==='true'))return 'STALE_CONTROL';
       if(verb==='fill' || verb==='search'){
         if(this.readOnly)return 'STALE_CONTROL';
         const current=this.isContentEditable?this.textContent:this.value;
         if(replaceValue!==null?current!==replaceValue:current?.trim() && current!==answer)return 'EXISTING_VALUE_REVIEW';
+        if(contextual && this.tagName==='INPUT'){
+          // Focusing a control may synchronously replace the label or owner.
+          this.focus({preventScroll:true});
+          if(!this.isConnected || this.value!==current ||
+            JSON.stringify(identity.at(-8))!==JSON.stringify(readCaption()))return 'STALE_CONTROL';
+        }
       }
       hit.setAttribute('data-careerdesk-action',mark);
       if(verb!=='upload'){
@@ -884,7 +982,7 @@ export async function makeEngine(host,page){
           hit.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'});
       }
       return null;
-    }),target.identity,mark,pageUrl,verb,value,replaceObserved?target.value:null);
+    }),target.identity,mark,pageUrl,verb,value,replaceObserved?target.value:null,Boolean(target.contextApproved));
     if(issue)throw Error(issue);
     let release;
     try{
@@ -904,8 +1002,15 @@ export async function makeEngine(host,page){
         release=await host.protectEntry(page,{inDocument:true});
       }
       if(verb==='search')pendingSearch={id:target.id,query:value,url:pageUrl,domId:target.domId};
-      if(verb==='upload')await page.cdp('DOM.setFileInputFiles',{backendNodeId:target.id,files:[value]});
-      else if(verb==='fill' || verb==='search' || verb==='choose' && target.tag==='SELECT'){
+      if(verb==='upload'){
+        await stopUploadObserver();
+        if(!previousUpload.clearReceipt && !previousUpload.scope.split){
+          uploadWatcher=await watchReplacement(target,previousUpload.scope);
+          previousUpload.watch=uploadWatcher;
+        }
+        try{await page.cdp('DOM.setFileInputFiles',{backendNodeId:target.id,files:[value]});}
+        catch(error){await stopUploadObserver();throw error;}
+      }else if(verb==='fill' || verb==='search' || verb==='choose' && target.tag==='SELECT'){
         const changed=await onNode(target.id,function(v,labels,search,replaceValue,observed){
           const original=this.isContentEditable?this.textContent:this.value;
           if(this.matches(':disabled') || this.closest('[inert],[aria-disabled=true]') || this.readOnly ||
@@ -978,7 +1083,7 @@ export async function makeEngine(host,page){
   function calendarMethod(){return {toString:()=> 'function(){return ('+readCalendar.toString()+')(this,('+calendarMonth.toString()+'),('+calendarDay.toString()+'),('+calendarDate.toString()+'));}'};}
   function attachmentState(info){
     return {attachment:info.key,attachmentViewOnly:info.viewOnly,attachmentFiles:info.files,attachmentAcknowledged:info.acknowledged,
-      autoParse:info.autoParse,
+      autoParse:info.autoParse,fileContext:info.context,
       ...(info.scope.split?{attachmentLabel:info.label,separateFileList:true,attachmentListed:info.listed,attachmentFailed:info.failed}:{}),
       ...(info.required?{required:true}:{})};
   }
@@ -987,9 +1092,16 @@ export async function makeEngine(host,page){
     const meta=await onNode(target.id,attachmentInfoMethod(),target.id===baseline.id?baseline.scope:null).catch(()=>null);
     baseline.cardVerified=false;
     delete baseline.proof;
-    if(!meta || meta.problem || meta.failed || meta.key!==target.attachment || meta.scope.split!==baseline.scope.split)return false;
+    if(!meta || meta.problem || meta.failed || meta.key!==target.attachment || meta.scope.split!==baseline.scope.split ||
+      JSON.stringify(meta.context)!==JSON.stringify(baseline.context))return false;
     const expected=basename(value);
     if(!meta.acknowledged)baseline.clearReceipt=true;
+    if(baseline.watch && baseline.watch===uploadWatcher){
+      const status=await baseline.watch().catch(()=>undefined);
+      if(status==='confirmed' && target.id===baseline.id)baseline.clearReceipt=true;
+      if(baseline.clearReceipt || status==='failed')await stopUploadObserver();
+      if(status==='failed')return false;
+    }
     if(!meta.files.includes(expected))baseline.clearCard=true;
     const freshSelection=baseline.emptySelection && meta.selected.length===1 && meta.selected[0]===expected;
     baseline.cardVerified=(baseline.clearCard || freshSelection) && meta.files.length===1 && meta.files[0]===expected;
@@ -999,7 +1111,7 @@ export async function makeEngine(host,page){
       // Only a still-verifiable selection can count as confirmed on retry.
       const selected=meta.selected.length===1 && meta.selected[0]===expected &&
         meta.selection?.size===baseline.size && Math.abs(meta.selection.modified-baseline.modified)<2;
-      baseline.proof={targetId:page.targetId,id:target.id,key:meta.key,path:value,depth:meta.scope.depth,tag:meta.scope.tag,split:meta.scope.split,
+      baseline.proof={targetId:page.targetId,id:target.id,key:meta.key,path:value,depth:meta.scope.depth,tag:meta.scope.tag,split:meta.scope.split,context:meta.context,
         size:baseline.size,modified:baseline.modified,selectedAt:selected?meta.selection.modified:null,confirmed,clearReceipt:baseline.clearReceipt};
     }
     return confirmed;
@@ -1014,6 +1126,7 @@ export async function makeEngine(host,page){
     const meta=await onNode(target.id,attachmentInfoMethod()).catch(()=>null);
     return Boolean(meta && !meta.problem && !meta.failed && meta.key===proof.key &&
       meta.scope.depth===proof.depth && meta.scope.tag===proof.tag && meta.scope.split===proof.split &&
+      JSON.stringify(meta.context)===JSON.stringify(proof.context) &&
       meta.files.length===1 && meta.files[0]===basename(value) &&
       meta.selected.length===1 && meta.selected[0]===meta.files[0] && meta.selection?.size===proof.size &&
       meta.selection.modified===proof.selectedAt);
@@ -1063,5 +1176,5 @@ export async function makeEngine(host,page){
     return true;
   }
   return {exploration:formBrowser(host,page),snapshot,inspect,scroll,act,closedEmptyMenu,enterEmptyText,verifyUpload,sameUpload,clearSearch,watchDraft,readPicker:observePicker,actPicker,dismissPicker,
-    close:clearSearch};
+    close:async()=>{await stopUploadObserver();await clearSearch();}};
 }

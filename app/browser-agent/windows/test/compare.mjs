@@ -9,6 +9,7 @@ import { makeEngine } from '../engine.mjs';
 import { complete } from '../model.mjs';
 import { runAgent } from '../agent.mjs';
 import { experiencePlan } from '../experiences.mjs';
+import { normalizeProfile } from '../profile.mjs';
 import { dateSegmentValue, splitDateRange } from '../choices.mjs';
 import { defaultChoiceKind, defaultChoiceLabels } from '../default-choices.mjs';
 import { defaultFieldValue, shanghaiDate } from '../default-values.mjs';
@@ -188,7 +189,7 @@ const profile=complex?{...basic,available:'2027-06-15','label:毕业月份':'202
   'label:教育经历[1].学校名称':'合成大学','label:教育经历[1].结束月份':'2024-07',
   'label:教育经历[1].起止时间':'2020 -- 2024.7',
   'label:教育经历[2].学校名称':'合成研究院','label:教育经历[2].结束月份':'2027-07',
-  'label:教育经历[2].起止时间':'2025.3 -- 2027.7'}:basic;
+  'label:教育经历[2].起止时间':'2025.3 -- 2027.7','label:教育经历[2].学历':basic.degree}:basic;
 if(complex)delete profile.projects;
 if(complex){
   profile.resume=path.join(root,'synthetic-resume.pdf');
@@ -210,7 +211,7 @@ async function mockFetch(_url, request) {
   const input = JSON.parse(JSON.parse(request.body).messages.at(-1).content);
   for (const value of Object.values(profile)) assert.ok(!JSON.stringify(input).includes(value));
   if(input.task==='match')return modelResponse({action:'review'});
-  assert.deepEqual(input.fields, Object.keys(profile));
+  assert.deepEqual(input.fields,Object.keys(normalizeProfile(profile,{forFilling:true})));
   if(complex)return mockComplex(input);
   const actions = [
     ['编辑个人资料', 'click'],
@@ -259,7 +260,7 @@ function mockComplex({controls,history,experiences}) {
     return modelResponse({action:'review'});
   const education=experiences.find(group=>group.category==='教育经历');
   assert.deepEqual(education.rows,[
-    ['label:教育经历[2].学校名称','label:教育经历[2].结束月份','label:教育经历[2].起止时间'],
+    ['label:教育经历[2].学校名称','label:教育经历[2].结束月份','label:教育经历[2].起止时间','label:教育经历[2].学历'],
     ['label:教育经历[1].学校名称','label:教育经历[1].结束月份','label:教育经历[1].起止时间'],
   ]);
   const firstSchool=controls.find(control=>control.name==='院校名称' && control.experience?.position===1);

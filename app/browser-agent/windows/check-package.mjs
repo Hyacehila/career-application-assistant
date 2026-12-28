@@ -15,7 +15,7 @@ const agent=[
   'runtime/node.exe','runtime/LICENSE.txt',
   'windows/practice/campus.html','windows/practice/sample.mjs',
   ...['agent','archive','attachments','browser-use','choices','chrome','date-calendar','default-choices','default-values','desktop','engine',
-    'education','entry','existing-chrome','experiences','form-dom','form-fields','form-tools','mainland-cities','model','personal-fields','picker','profile','profile-schema','resume-import','resume-reader','session','step-flow','user-error']
+    'education','entry','existing-chrome','experiences','form-context','form-dom','form-fields','form-tools','mainland-cities','model','personal-fields','picker','profile','profile-schema','resume-import','resume-reader','session','step-flow','user-error']
     .map(name=>'windows/'+name+'.mjs'),
   ...['LICENSE','package.json','dist/index.js','THIRD_PARTY.txt']
     .map(name=>'node_modules/@browser_use/pi/'+name),

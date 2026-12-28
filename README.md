@@ -6,6 +6,8 @@ CareerDesk prepares job applications on Windows. It manages two resume profiles,
 
 ## Use the desktop app
 
+[Download CareerDesk v0.6.5 for Windows x64 (ZIP)](https://github.com/Hyacehila/career-application-assistant/releases/download/v0.6.5/CareerDesk-0.6.5-WebView2-win-x64.zip) · [Release notes](https://github.com/Hyacehila/career-application-assistant/releases/tag/v0.6.5)
+
 1. Extract the complete Windows x64 package and open `CareerDesk.exe`. Install Chrome and the WebView2 Evergreen Runtime on your computer.
 2. Configure your model service and check the profile and attachments. Importing a resume sends the selected document's text to that service and may incur charges.
 3. Add an application URL and select a profile. Handle sign-in, verification and missing details when prompted.
@@ -32,4 +34,4 @@ Start with [CONTRIBUTING.md](CONTRIBUTING.md) and review the [security policy](S
 
 ## License
 
-Released under the [MIT License](LICENSE). Changes not yet released are recorded in [CHANGELOG.md](CHANGELOG.md).
+Released under the [MIT License](LICENSE). See the [changelog](CHANGELOG.md) for version history.

@@ -70,7 +70,7 @@ $saxesNotice = Get-CareerDeskDependency 'saxes-5.0.1-LICENSE.txt' 'https://raw.g
 if ($LASTEXITCODE -ne 0) { throw '浏览器引擎打包失败。' }
 foreach ($module in 'chrome','engine','entry','agent','browser-use','model','session','desktop','archive','attachments','choices',
     'experiences','education','profile','profile-schema','resume-import','default-choices','default-values','date-calendar','mainland-cities','personal-fields','step-flow',
-    'form-dom','form-fields','form-tools','picker','user-error','existing-chrome') {
+    'form-context','form-dom','form-fields','form-tools','picker','user-error','existing-chrome') {
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot "$module.mjs") -Destination $windows
 }
 & $node --input-type=module -e "import {pathToFileURL} from 'node:url'; await import(pathToFileURL(process.argv[1]).href)" (Join-Path $windows 'agent.mjs')

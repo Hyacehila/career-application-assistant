@@ -1,6 +1,6 @@
 {
   "name": "careerdesk-browser-agent",
-  "version": "0.6.4",
+  "version": "0.6.5",
   "private": true,
   "type": "module",
   "engines": {

@@ -113,7 +113,7 @@ function reviewPlan(event){
   for(const field of fields){
     if(field.code==='DECLARATION_PENDING'){pendingTruth=field;continue;}
     const blocking=field.required || event.status==='stopped' ||
-      /^(?:PHONE_.*CONFLICT|SENSITIVE_VALUE_CONFLICT|FORM_VALIDATION|DECLARATION_REVIEW|ATTACHMENT_.*|UPLOAD_UNVERIFIED|VALUE_VERIFICATION_FAILED)$/u.test(field.code);
+      /^(?:PHONE_.*CONFLICT|SENSITIVE_VALUE_CONFLICT|FIELD_CONTEXT_REVIEW|FORM_VALIDATION|DECLARATION_REVIEW|ATTACHMENT_.*|UPLOAD_UNVERIFIED|VALUE_VERIFICATION_FAILED)$/u.test(field.code);
     (blocking?browser:optional).push(field);
   }
   if(pendingTruth && !browser.length && !local){
@@ -159,6 +159,7 @@ function taskStatus(event){
 function issueText(field,reasons){
   const hints={
     SENSITIVE_VALUE_CONFLICT:'网页已有个人信息，未能确认与资料一致。请核对后再继续。',
+    FIELD_CONTEXT_REVIEW:field.present?'请核对已有内容是否填对了对象。':'请核对填写对象，在网页上补全这一项。',
     EXISTING_VALUE_REVIEW:field.present?'未能确认网页内容与资料一致。请核对当前值。':'请核对该字段的已有选项或关联日期。',
     FORM_VALIDATION:'未通过网页校验，请按页面提示修改。',
     OPTION_AMBIGUOUS:'多个选项都可能匹配，请手动选择。',
@@ -187,7 +188,7 @@ function issueRow(field,reasons,previous){
   }
   state.textContent=field.code==='FORM_VALIDATION'?'校验失败':field.present?'已有内容':
     field.code==='DECLARATION_REVIEW'?'待确认':field.code==='DECLARATION_PENDING'?'待复查':field.code==='VALUE_VERIFICATION_FAILED' ||
-    field.code==='UNMAPPED_SECTION' || field.code==='EXPLORATION_REVIEW' || field.code==='ATTACHMENT_SCOPE'?'待核对':'未填写';
+    field.code==='UNMAPPED_SECTION' || field.code==='EXPLORATION_REVIEW' || field.code==='FIELD_CONTEXT_REVIEW' || field.code==='ATTACHMENT_SCOPE'?'待核对':'未填写';
   state.className='issueState';
   hint.textContent=issueText(field,reasons);
   row.append(line,state);
@@ -286,6 +287,7 @@ function progress(event){
   Object.assign(explanations,{paused:'已保留当前标签页。继续时会重新读取网页，不会重放上一步。',pausing:'等待当前操作结束。',
     review:'请在 Chrome 逐项复核，确认无误后由你提交。'});
   Object.assign(reasons,{DECLARATION_REVIEW:'声明或授权项需要本人核对',FORM_VALIDATION:'有字段未通过网页校验',
+    FIELD_CONTEXT_REVIEW:'请在网页核对这些字段应填写谁的资料。',
     TAB_IN_USE:'此标签页已有任务，请查看申请列表。',CONTROL_REVIEW:'无法确认控件状态，请在 Chrome 核对后继续。'});
   reasons.PHONE_PREFIX_CONFLICT='请核对电话区号。网页上的区号与资料不同，或无法识别。';
   reasons.PHONE_NUMBER_CONFLICT='网页号码未能与所选资料匹配，已保留原号码。请核对后再继续。';

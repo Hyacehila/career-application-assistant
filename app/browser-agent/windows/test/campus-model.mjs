@@ -49,6 +49,10 @@ export async function liveDecision(args){
 // and a key offered by the agent for the current education row.
 export function testDecision(observation){
   if(observation.test)return {ok:true};
+  if(observation.task==='fieldContext')return {decisions:observation.items.map(({ref,kind,firstOption})=>({
+    ref,decision:kind==='document'?'current':kind==='requirement'?'optional':'applicant',
+    ...(firstOption?{first:firstOption==='选择'?'placeholder':'value'}:{})
+  }))};
   if(observation.task==='explore'){
     const target=observation.targets[0];
     if(!target)return {action:'done'};

@@ -49,7 +49,7 @@ export function formDOM(request,...known){
     const hint=byIds(el,'aria-describedby') || plain(el.parentElement?.querySelector(':scope > small,:scope > [role=note],:scope > [class*=hint i]'));
     const warning=norm([hint,el.title,heading,el.closest('dialog,[role=dialog]')?.getAttribute('aria-label')].join(' '));
     const required=Boolean(el.required || el.matches('[aria-required=true]') ||
-      [name,el.placeholder].some(value=>/^[*＊✱]|[*＊✱]$/u.test(value?.trim()||'')));
+      [name,el.placeholder].some(value=>/^[*＊✱](?![*＊✱])|(?<![*＊✱])[*＊✱]$/u.test(value?.trim()||'')));
     const context=[warning,name,labels.join(' ')].join(' ');
     // "Share a portfolio URL" is a text question. A Share button, link or
     // permission remains ineligible even when its label looks like a fact.

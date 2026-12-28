@@ -44,7 +44,20 @@ export function isPersonalFact(key){
   return Boolean(personalFieldKey(label) || sensitive.test(label));
 }
 
+// Explicit third-party headings veto an applicant match, even when a
+// planner suggests one. Less familiar headings are assessed in context.
+export function foreignContext(control){
+  return /紧急联系人|推荐人|导师|家属|家人|父亲|母亲|父母|亲属|家庭成员|配偶|监护人|证明人|\b(?:emergency contact|references?|referee|guardian|parents?|mother|father|spouse)\b/iu
+    .test([control.heading,...(control.titles||[])].join(' '));
+}
+
+export function foreignAddress(control){
+  return /学校|院校|雇主|单位地址|公司地址|工作地|工作地址|意向|面试|\b(?:school|university|employer|work location|preferred location)\b/iu
+    .test([control.heading,...(control.titles||[])].join(' '));
+}
+
 export function personalDestination(control){
+  if(control.contextBlocked)return {protected:true,ambiguous:true};
   if(control.dialCodeControl)return {protected:true,ambiguous:true};
   if(!control.popup && ['option','button','link','DisclosureTriangle'].includes(control.role) && !control.editable)return {protected:false};
   const visibleSelection=control.popup&&normalize(control.selectedText);
@@ -56,14 +69,15 @@ export function personalDestination(control){
   if(mapped.some(value=>value!==key) || key && uncertain)return {protected:true,ambiguous:true};
   if(control.type==='email' && key && !['email','label:紧急联系人邮箱'].includes(key))return {protected:true,ambiguous:true};
   const context=normalize(control.heading);
-  if(['label:姓','label:名'].includes(key) && (!control.pairedName || control.record?.position ||
-    /紧急联系人|推荐人|导师|家属|监护人|证明人|emergency contact|reference|referee|guardian/iu.test(context)))
+  if(['label:邮政编码','label:国家 / 地区'].includes(key) && (foreignAddress(control) || foreignContext(control)))
+    return {protected:true,ambiguous:true};
+  if(['label:姓','label:名'].includes(key) && (!control.pairedName || control.record?.position || foreignContext(control)))
     return {protected:true,ambiguous:true};
   if(key==='label:领英链接' && (control.href || !['text','url'].includes(control.type)))
     return {protected:true,ambiguous:true};
   if(['name','phone','email'].includes(key) && /^(紧急联系人(?:信息|资料)?|emergency contact)$/iu.test(context)){
     key={name:'label:紧急联系人',phone:'label:紧急联系人电话',email:'label:紧急联系人邮箱'}[key];
-  }else if(['name','phone','email'].includes(key) && /紧急联系人|推荐人|导师|家属|监护人|emergency contact|reference|referee|guardian/iu.test(context)){
+  }else if(['name','phone','email'].includes(key) && foreignContext(control)){
     return {protected:true,ambiguous:true};
   }
   return {key,protected:Boolean(key || uncertain || ['email','tel'].includes(control.type))};

@@ -6,6 +6,8 @@ CareerDesk 帮你在 Windows 上准备求职申请。工作台能管理两份简
 
 ## 使用桌面工作台
 
+[下载 CareerDesk v0.6.5 Windows x64 压缩包](https://github.com/Hyacehila/career-application-assistant/releases/download/v0.6.5/CareerDesk-0.6.5-WebView2-win-x64.zip) · [发行说明](https://github.com/Hyacehila/career-application-assistant/releases/tag/v0.6.5)
+
 1. 在 Windows x64 上解压完整程序包，双击 `CareerDesk.exe`。需要本机安装 Chrome 和 WebView2 Evergreen 运行时。
 2. 配置模型服务，在“我的资料”中核对简历与附件。导入简历会把所选文件的正文发送给配置的模型服务，可能产生费用。
 3. 添加申请链接，选择资料版本。遇到登录、验证或缺失信息时，按提示亲自处理。
@@ -32,4 +34,4 @@ CareerDesk 帮你在 Windows 上准备求职申请。工作台能管理两份简
 
 ## 开源许可
 
-本项目采用 [MIT License](LICENSE) 发布。尚未发布的变更记录在 [CHANGELOG.md](CHANGELOG.md)。
+本项目采用 [MIT License](LICENSE) 发布。各版本的变化详见[变更记录](CHANGELOG.md)。

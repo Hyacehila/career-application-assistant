@@ -297,5 +297,28 @@ export async function checkWorkbench({ui,browser,servePage,listing,reloadWorkben
     await screenshot('contact-review.png',984,692);
     await screenshot('contact-review-760.png',760,600);
     console.log('PASS application contact form: 3/9 → 5/9 after temporary name parts, four separate consents, one upload and no submission.');
+
+    const family=await launch(listing('星澜科技','算法工程师')+
+      '<form onsubmit="window.sent=true;return false"><label>姓名<input required></label>'+
+      '<fieldset><legend>母亲信息</legend><div><input required placeholder="姓"><input required placeholder="名"></div></fieldset>'+
+      '<label><input type="checkbox" required>我确认以上信息真实</label><button>提交申请</button></form>',
+      {name:'顾川','label:资料真实性声明':'同意'});
+    const check=await settled(family.id);
+    assert.deepEqual(check.questions,{filled:1,required:4});
+    assert.ok(!check.supplements?.length);
+    assert.equal(check.reviewItems.filter(c=>c.code==='FIELD_CONTEXT_REVIEW' && c.section==='母亲信息').length,2);
+    assert.ok(check.reviewItems.some(c=>c.code==='DECLARATION_PENDING'));
+    await reloadWorkbench();
+    await select(family.id);
+    assert.equal(await text('requiredStat'),'1 / 4');
+    assert.equal(await text('stage'),'还有 2 项需要处理');
+    assert.deepEqual(await actualLabels(),['姓','名']);
+    assert.match(await text('issueList'),/母亲信息/u);
+    assert.doesNotMatch(await text('issueList'),/顾川|local value|缺少可确认的答案/u);
+    assert.match(await text('detail'),/再核对真实性声明/u);
+    assert.deepEqual(await family.page.evaluate(()=>[...Array.from(document.querySelectorAll('fieldset input'),i=>i.value),
+      document.querySelector('input[type=checkbox]').checked,!!window.sent]),['','',false,false]);
+    await screenshot('family-review.png',984,692);
+    console.log('PASS owner review: 1/4, two named family fields, no request for applicant details, no check or submission.');
   }finally{await discardSample(sample);}
 }

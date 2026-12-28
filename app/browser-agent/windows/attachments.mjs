@@ -18,7 +18,7 @@ export async function canSupplementAttachment(key,file,previous){
 }
 
 // Runs inside the document. Only read the region belonging to this upload input.
-export function attachmentInfo(input,observed) {
+export function attachmentInfo(input,observed,watch) {
   const normalize=text=>(text||'').trim().replace(/[：:*＊✱\s]/gu,'').toLowerCase();
   const names={
     resume:['简历附件','附件简历','上传简历','个人简历','替换简历','重新上传简历','resume','cv','resume/cv','replaceresume'],
@@ -26,7 +26,7 @@ export function attachmentInfo(input,observed) {
     transcript:['成绩单','成绩单附件','上传成绩单','academictranscript'],
     englishResume:['英文简历','英文简历附件','englishresume']
   };
-  let region, key, label, scope, split;
+  let region, key, label, scope, split, context;
   const applicationRoute=/(?:^|\/)(?:apply|application)(?:[/?#]|$)/iu.test(location.pathname+location.hash);
   const namedBy=(input.getAttribute('aria-labelledby')||'').split(/\s+/).map(id=>document.getElementById(id)?.textContent||'').join(' ');
   const own=[input.getAttribute('aria-label'),namedBy,...Array.from(input.labels||[],node=>node.textContent)];
@@ -36,28 +36,32 @@ export function attachmentInfo(input,observed) {
   // input id, the drop-zone prompt or a heading elsewhere in the form alone.
   const visible=el=>el?.checkVisibility({checkOpacity:true,checkVisibilityCSS:true});
   for(let row=input.parentElement,depth=0;row && !row.matches('form,main,body,html');row=row.parentElement,depth++){
+    const [left,list]=row.children;
+    const zone=left?.querySelector('.file-drop-zone');
+    // A heading alone doesn't identify a split uploader. Don't consume a
+    // labelled transcript or ordinary file input below the same heading.
+    if(!zone || !left.contains(input) || !visible(row))continue;
     const hint=row.previousElementSibling,title=hint?.previousElementSibling;
-    if(!visible(title) || !visible(hint) || !visible(row) || normalize(title.innerText)!=='您的简历' ||
-      !/上传简历$/u.test(normalize(hint.innerText)))continue;
+    const note=list?.querySelector('p');
+    if(!visible(title) || !visible(hint) || !/简历|résumé|resume|\bcv\b/iu.test(title.innerText))continue;
     key='resume';label='简历附件';
     const required=input.required || input.getAttribute('aria-required')==='true' || /^[*＊✱]|[*＊✱]$/u.test(title.innerText.trim());
     const review=required && !input.matches(':disabled') && !input.closest('[aria-disabled=true],[inert]');
-    const [left,list]=row.children;
-    const note=list?.querySelector('p');
     const peers=[...row.querySelectorAll('input:not([type=hidden]),textarea,select')].filter(el=>el!==input);
-    const zone=left?.querySelector('.file-drop-zone');
     const accept=input.accept.toLowerCase().split(',').map(text=>text.trim());
     const documents={'.pdf':'application/pdf','.doc':'application/msword','.docx':'application/vnd.openxmlformats-officedocument.wordprocessingml.document'};
     const formats=Object.keys(documents).filter(ext=>!input.accept || accept.includes(ext) || accept.includes(documents[ext]));
-    if(!applicationRoute || !input.form?.contains(row) || !left?.contains(input) || row.children.length!==2 ||
-      !visible(zone) || !visible(note) || !/针对此次申请上传的文件列表/u.test(normalize(note.innerText)) ||
-      !/^(?:input-)?upload-cv$/iu.test(input.name || input.id) || input.multiple ||
+    if(!applicationRoute || !input.form?.contains(row) || row.children.length!==2 ||
+      !visible(zone) || !visible(note) || !/此次申请|本次申请|当前申请|this application/iu.test(note.innerText) ||
+      ![...names.resume,'您的简历'].includes(normalize(title.innerText)) ||
+      /全局简历|简历库|我的文件|所有申请|resume library/iu.test(hint.innerText) || input.multiple ||
       !formats.length ||
       own.some(text=>normalize(text) && ![...names.resume,'您的简历'].includes(normalize(text))) ||
       peers.length>1 || peers.some(el=>!left.contains(el) || !el.matches('input[type=text],input[type=url]') ||
         normalize(el.placeholder)!=='添加领英简历') || input.matches(':disabled') || input.closest('[aria-disabled=true],[inert]'))
       return {key,label,problem:'ATTACHMENT_SCOPE',review};
     region=row;scope={key,label,depth,tag:row.tagName,split:true};
+    context=[title.innerText,hint.innerText,note.innerText].map(text=>text.trim().slice(0,160));
     split={left,list,note,required,formats};
     break;
   }
@@ -119,12 +123,23 @@ export function attachmentInfo(input,observed) {
     review:required && !viewOnly && !input.matches(':disabled') && !input.closest('[aria-disabled=true],[inert]')};
   // Only the application list is authoritative here. A local thumbnail
   // is not a receipt, and the removal instructions are not an old file.
-  const cardNodes=split?split.list.querySelectorAll('div,span,li,a,button,output,[data-file-name],[title],[alt]'):
-    region.querySelectorAll('output,a,li,[data-file-name],[class*=filename i],[class*=file-name i],[class*=file i] span,[class*=file i] div');
-  const cards=Array.from(cardNodes).filter(el=>el.checkVisibility()).map(el=>({
-    el,text:(el.dataset.fileName || (split && (el.title || el.alt)) || el.textContent).trim()
-  })).filter(item=>/\.(pdf|docx?|rtf|jpe?g|png|webp|txt)$/iu.test(item.text));
-  const files=cards.filter(item=>!cards.some(other=>other!==item && item.el.contains(other.el))).map(item=>item.text);
+  const ordinary='output,a,li,[data-file-name],[class*=filename i],[class*=file-name i],[class*=file i] span,[class*=file i] div';
+  const cardNodes=split?[split.list,...split.list.querySelectorAll('*')]:
+    region.querySelectorAll(ordinary+',:is('+ordinary+') *');
+  // A tooltip can describe an action rather than the file. Read all
+  // sources independently. Collapse repeated labels on one card, never
+  // sibling cards (even if their file names are identical).
+  const cards=[];
+  for(const el of cardNodes){
+    if(!visible(el) || split?.note.contains(el) || el.matches('style,script,template'))continue;
+    const labels=['data-file-name','title','alt'].map(name=>el.getAttribute(name)).concat(
+      [...el.childNodes].filter(n=>n.nodeType===3).map(n=>n.textContent));
+    const filenames=new Set(labels.flatMap(value=>value?.split(/\r?\n/u) || []).map(s=>s.trim())
+      .filter(text=>/\.(pdf|docx?|rtf|jpe?g|png|webp|txt)$/iu.test(text)));
+    for(const text of filenames)cards.push({el,text});
+  }
+  const files=cards.filter(item=>!cards.some(other=>other.el!==item.el && item.text===other.text &&
+    item.el.contains(other.el))).map(item=>item.text);
   const actions=Array.from(region.querySelectorAll('button,[role=button],a')).filter(el=>el.checkVisibility() &&
     !(split && el.matches('a') && el.querySelector('input[placeholder="添加领英简历"]'))).map(el=>normalize(el.innerText || el.getAttribute('aria-label')));
   const replace=!split && (/替换|重新上传|replace/iu.test(label) || actions.some(t=>/^(替换|重新上传|替换简历|replaceresume|replace)$/iu.test(t)) ||
@@ -135,14 +150,21 @@ export function attachmentInfo(input,observed) {
   const empty=!input.files.length && files.length===0 && !occupied &&
     !/删除|移除|已上传|\.(pdf|docx?|jpe?g|png)\b/iu.test(split?split.left.innerText:description) &&
     actions.every(t=>['上传','上传文件','选择文件','点击上传',...names[key]].includes(t));
-  const failed=/上传失败|上传出错|替换失败|upload failed/iu.test(description);
+  const success=/上传成功|替换成功|uploaded successfully|upload complete/iu;
+  const failure=/上传失败|上传出错|替换失败|upload failed/iu;
+  const failed=failure.test(description);
   const status=split?.left.querySelector('.file-preview-status');
   const receipt=split?[split.list.innerText.replace(split.note.innerText,''),visible(status)?status.innerText:'']
     .join('\n').split(/\n/u).some(line=>/^(?:文件|简历)?(?:上传成功|uploaded successfully|upload complete)[.。!！]?$/iu.test(line.trim())):
-    /上传成功|替换成功|uploaded successfully|upload complete/iu.test(description);
+    success.test(description);
   const acknowledged=!failed && receipt;
+  if(watch){
+    if(split || !replace || !acknowledged || files.length!==1 || key!==observed?.key ||
+      scope.tag!==observed.tag || scope.depth!==observed.depth)return;
+    return watch(success,failure,region);
+  }
   const file=input.files.length===1?input.files[0]:null;
-  return {key,label,scope,files,replace,empty,acknowledged,failed,autoParse,formats:split?.formats,
+  return {key,label,scope,context,files,replace,empty,acknowledged,failed,autoParse,formats:split?.formats,
     viewOnly:viewOnly || Boolean(split && !empty),listed:Boolean(split && (occupied || input.files.length || files.length)),
     required,selected:Array.from(input.files,file=>file.name),
     selection:file?{size:file.size,modified:file.lastModified}:undefined};

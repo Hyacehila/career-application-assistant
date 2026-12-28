@@ -62,6 +62,146 @@ async function simulate(controls,profile,{decide=done,after,sharedTab=false}={})
   return {result,calls,controls};
 }
 
+const identityRow=heading=>[
+  field('s','姓','',{heading,pairedName:true,neighbours:['名','手机号']}),
+  field('g','名','',{heading,pairedName:true,neighbours:['姓','手机号']})
+];
+const classify=(input,decision)=>({decisions:input.items.map(item=>({ref:item.ref,decision}))});
+
+test('model interprets an unfamiliar owner before exact matches, declarations and steps',async()=>{
+  const profile={name:'顾川',summary:'示例简介','label:资料真实性声明':'是'};
+  for(const decision of ['applicant','other']){
+    const fields=[...identityRow('材料领取方'),field('p','个人简介'),truth(),next()];
+    let queries=0;
+    const {result,calls}=await simulate(fields,profile,{decide:input=>{
+      if(input.task!=='fieldContext')return done();
+      assert.deepEqual(fields.slice(0,2).map(c=>c.value),['','']);
+      assert.equal(input.items.length,2);
+      assert.ok(input.items.every(q=>q.sections.includes('材料领取方')));
+      for(const text of ['顾川','示例简介'])assert.ok(!JSON.stringify(input).includes(text));
+      queries++;
+      return classify(input,decision);
+    }});
+    assert.equal(queries,1);
+    if(decision==='applicant'){
+      assert.deepEqual(calls.map(c=>c.name),['姓','名','个人简介','我确认以上信息真实','下一步']);
+    }else{
+      assert.deepEqual(calls.map(c=>c.name),['个人简介']);
+      assert.deepEqual(result.questions,{required:4,filled:1});
+      assert.equal(result.reviewItems.filter(item=>item.code==='FIELD_CONTEXT_REVIEW').length,2);
+      assert.ok(!result.supplements);
+    }
+  }
+});
+
+test('partial or inconsistent ownership cannot authorize half a name or force consent',async()=>{
+  for(const answer of [
+    [{ref:'s',decision:'applicant'}],
+    [{ref:'s',decision:'applicant'},{ref:'g',decision:'other'}],
+    [{ref:'s',decision:'applicant'},{ref:'g',decision:'applicant'},{ref:'g',decision:'applicant'}],
+    [{ref:'s',decision:'applicant',value:'unsupported'},{ref:'g',decision:'applicant'}],
+    [{ref:'stale',decision:'applicant'}]
+  ]){
+    const {result,calls}=await simulate([...identityRow('本人资料'),field('p','个人简介','示例'),truth()],
+      {name:'顾川',summary:'示例','label:资料真实性声明':'是'},
+      {decide:input=>input.task==='fieldContext'?{decisions:answer}:{action:'fill',ref:'s',key:'label:姓'}});
+    assert.deepEqual(calls,[]);
+    assert.equal(result.questions.filled,1);
+  }
+});
+
+test('a shared surname or country does not equate two identities, but an entire copied name needs review',async()=>{
+  for(const same of [false,true]){
+    const relative=identityRow('父亲信息').map((c,i)=>({...c,pairedName:false,nameGroup:'parent',value:i?(same?'川':'岚'):'顾'}));
+    const fields=[field('p','姓名'),...relative,field('loc','国家 / 地区','中国',{heading:'学校地址'}),truth()];
+    const {result,calls}=await simulate(fields,{name:'顾川','label:国家 / 地区':'中国','label:资料真实性声明':'是'},
+      {decide:input=>input.task==='fieldContext'?{decisions:input.items.map(q=>({ref:q.ref,decision:q.ref==='p'?'applicant':'other'}))}:done()});
+    assert.deepEqual(calls.map(c=>c.name),same?['姓名']:['姓名','我确认以上信息真实']);
+    assert.deepEqual(result.questions,{required:5,filled:same?2:5});
+    assert.equal(result.reviewItems.filter(q=>q.code==='FIELD_CONTEXT_REVIEW').length,same?2:0);
+  }
+});
+
+test('retry only missing context answers, leave review alone and respect the pair on each row',async()=>{
+  const fields=[...identityRow('材料领取方'),...identityRow('材料领取方')].map((c,i)=>
+    ({...c,ref:c.ref+i,id:c.ref+i,nameGroup:i<2?'first':'second'}));
+  const queries=[];
+  const {calls,result}=await simulate(fields,{name:'顾川'},{decide:input=>{
+    if(input.task!=='fieldContext')return done();
+    queries.push(input.items.map(q=>q.ref));
+    assert.ok(fields.every(c=>!c.value));
+    return queries.length===1?{decisions:[
+      {ref:'s0',decision:'applicant'},{ref:'g1',decision:'review'},{ref:'g3',decision:'applicant'}
+    ]}:classify(input,'applicant');
+  }});
+  assert.deepEqual(queries,[['s0','g1','s2','g3'],['s2']]);
+  assert.deepEqual(fields.map(c=>c.value),['','','顾','川']);
+  assert.deepEqual(calls.map(c=>c.name),['姓','名']);
+  assert.deepEqual(result.questions,{required:4,filled:2});
+});
+
+test('a persistent format error is bounded and does not stop an independent answer',async()=>{
+  let queries=0;
+  const {calls,result}=await simulate([...identityRow('申请人'),field('p','个人简介'),truth()],
+    {name:'顾川',summary:'示例','label:资料真实性声明':'是'},{decide:input=>{
+      if(input.task!=='fieldContext')return done();
+      queries++;
+      throw Error('MODEL_FORMAT');
+    }});
+  assert.equal(queries,2);
+  assert.deepEqual(calls.map(c=>c.name),['个人简介']);
+  assert.deepEqual(result.questions,{required:4,filled:1});
+});
+
+test('an authorized contact has its own facts even alongside a split applicant name',async()=>{
+  const fields=[...identityRow('Personal preferences'),field('p','姓名','',{heading:'紧急联系人'})];
+  await simulate(fields,{name:'顾川','label:紧急联系人':'示例联系人'},{decide:input=>{
+    if(input.task!=='fieldContext')return done();
+    assert.deepEqual(input.items.map(q=>q.ref),['s','g']);
+    return classify(input,'applicant');
+  }});
+  assert.deepEqual(fields.map(c=>c.value),['顾','川','示例联系人']);
+});
+
+test('changed owner invalidates even a valid reply for the same live field IDs',async()=>{
+  const fields=identityRow('申请人');
+  let queries=0;
+  const {calls,result}=await simulate(fields,{name:'顾川'},{decide:input=>{
+    if(input.task!=='fieldContext')return done();
+    if(!queries++)for(const c of fields)c.heading='母亲资料';
+    return classify(input,'applicant');
+  }});
+  assert.equal(queries,2);
+  assert.deepEqual(calls,[]);
+  assert.deepEqual(result.questions,{required:2,filled:0});
+});
+
+test('batch contextual questions, recheck changed hints only, and keep native and explicit requirements',async()=>{
+  const controls=Array.from({length:14},(_,i)=>field(String(i),i===0?'渠道码（选填）':'编号 '+i,'',
+    {masked:true,placeholder:'******',required:i===13,individuallyRequired:i===13}));
+  const batches=[];
+  const {result,calls}=await simulate(controls,{name:'顾川'},{decide:input=>{
+    if(input.task!=='fieldContext')return done();
+    batches.push(input.items.map(q=>q.ref));
+    assert.ok(input.items.every(q=>q.kind==='requirement' && q.hints.includes('******')));
+    if(batches.length===1)controls[3].warning='本轮申请必须提供';
+    return {decisions:input.items.map(q=>({ref:q.ref,decision:q.ref==='0' ||
+      q.hints.includes('本轮申请必须提供')?'required':'optional'}))};
+  }});
+  assert.deepEqual(batches,[Array.from({length:12},(_,i)=>String(i)),['3','12']]);
+  assert.deepEqual(calls,[]);
+  assert.deepEqual(result.questions,{required:2,filled:0});
+});
+
+test('a country selected by the user is never converted to a prompt by a model',async()=>{
+  const country=field('country','国家 / 地区','0',{type:'select-one',tag:'SELECT',role:'combobox',
+    firstSelected:true,firstOption:'日本',selectedText:'日本',opts:['日本','中国']});
+  await assert.rejects(simulate([country],{'label:国家 / 地区':'中国'},{sharedTab:true,decide:input=>
+    input.task==='fieldContext'?{decisions:[{ref:'country',decision:'applicant',first:'placeholder'}]}:done()}),
+    /SENSITIVE_VALUE_CONFLICT/u);
+  assert.equal(country.value,'0');
+});
+
 test('use the first chronological education and a single origin in application questions',async()=>{
   const fields=['最高学历','最高学位','学校名称','专业','户籍地','籍贯','现居地','家庭住址'].map((name,i)=>field(String(i+1),name));
   const {result}=await simulate(fields,{

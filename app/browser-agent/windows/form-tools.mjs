@@ -91,7 +91,7 @@ export function createFormSession({connection,profile,eligible,recover,redact,as
       // Don't re-interpret existing rows, agreements, attachments or policy
       // decisions. A question the AX reader could not name may have a useful
       // caption or explanation in this independent DOM view.
-      if(known && (known.step || known.record || known.authentication || known.href || known.attachment))continue;
+      if(known && (known.contextBlocked || known.privacyReview || known.step || known.record || known.authentication || known.href || known.attachment))continue;
       const retry=known && !section && recover?.(known,field);
       const custom=field.kind==='popup' && !known?.popup && !known?.required;
       if(known && !section && !custom && !retry && !changedFields.has(field.ref))continue;
